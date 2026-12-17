@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+.aws-sam/
+dist/
+coverage/
+
+# Secrets and local environment (never commit)
+.env
+.env.*
+!.env.example
+infra/local/env.json
+*.pem
+*.key
+
+# Local worktrees are separate repositories
+.claude/worktrees/
+
+# OS / editor
+.DS_Store
