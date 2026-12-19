@@ -16,7 +16,7 @@
     "@aws-sdk/lib-dynamodb": "^3.700.0",
     "@warmroute/shared": "*",
     "ulid": "^2.3.0",
-    "zod": "^3.23.8",
+    "zod": "^4.6.7",
     "@aws-sdk/client-ssm": "^3.700.0"
   },
   "devDependencies": {

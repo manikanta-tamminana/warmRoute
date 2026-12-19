@@ -31,11 +31,11 @@ Everything below was **executed in this session**; numbers are copied from comma
 | 4 | Info | Shelter update used the DynamoDB reserved word `capacity` (found in the earlier phase) — regression test remains. | — | fixed earlier |
 No other application defects were found. Several test failures during this phase were test-script errors (selectors, shared-state assumptions), fixed in the tests, not the app.
 
-## 4. Dependency audit (`npm audit`) — not fixed, risk-assessed
-- **zod 3.25.76 (production, high):** advisory about memory exhaustion validating oversized collections; the fix is zod 4 (breaking). Mitigation: bodies are capped at 64 KB before parsing, arrays capped at 20 items, and a 21,000-element array is rejected in ~65 ms with the server at ~34 MB RSS (checked). Upgrading to zod 4 is a code migration deferred as not a demonstrated risk here.
-- **react-router / react-router-dom 6 (production, high/moderate):** open redirect via `<Link>`/`useNavigate` with attacker-controlled targets and SSR hydration issues. The app has no SSR and all navigation targets are static strings. Fix requires v7 (breaking). Deferred.
-- **vite, vitest, esbuild, tinypool (dev dependencies, critical/moderate):** development-server / test-runner issues; they are not part of the shipped bundle. Mitigation: dev servers are only run on localhost. Fix requires major upgrades. Deferred.
-Owner decision needed on whether to schedule those upgrades before submission.
+## 4. Dependency audit (`npm audit`)
+- **Before:** production advisories in zod 3.25.76 (high) and react-router-dom 6 (high/moderate); dev advisories in vite/vitest/esbuild/tinypool.
+- **After the upgrade (zod 4.6.7, react-router-dom 7.18.8; see DEC-040):** `npm audit --omit=dev` → **0 vulnerabilities**. Re-verified after the upgrade: 96 unit/integration tests, 30 browser e2e tests, typecheck, lint, frontend build, `sam build`, and the 25-way claim race through SAM-local Lambda containers all pass.
+- **Still open (dev tooling only, 6 advisories: 3 moderate, 3 critical in vite, vitest, esbuild, tinypool, vite-node, @vitest/mocker):** they affect the local dev server / test runner, not the shipped bundle; fixes are major upgrades of Vite/Vitest. Dev servers run on localhost only. Deferred.
+- The earlier mitigations (64 KB body cap, 20-item arrays) remain in place.
 
 ## 5. Local performance baseline (single laptop; Node server + DynamoDB Local in Docker; not a capacity or AWS claim)
 | Endpoint | Requests / concurrency | req/s | p50 ms | p95 ms | p99 ms | errors |

@@ -33,4 +33,4 @@ Details: [setup](docs/setup-guide.md), [troubleshooting](docs/troubleshooting.md
 SAM template defines HTTP API, five Lambda functions (least-privilege IAM per function), DynamoDB table, SSM-held coordinator secret and log groups. Validated (`sam validate --lint`, `cfn-lint`), built (`sam build`) and served locally (`sam local start-api` with Docker Lambda containers + DynamoDB Local). No cloud deployment has been made.
 
 ## Known limitations
-Concurrency verified on DynamoDB Local (and SAM-local Lambda containers) only; browser tests ran in Chrome only; open `npm audit` advisories in zod 3 / react-router 6 / dev tooling (test-report §4); one shared coordinator secret; bounded dashboard aggregates; unfiltered list endpoints return first page only; no cancellation endpoints; no Idempotency-Key.
+Concurrency verified on DynamoDB Local (and SAM-local Lambda containers) only; browser tests ran in Chrome only; 6 dev-tooling `npm audit` advisories remain (test-report §4); one shared coordinator secret; bounded dashboard aggregates; unfiltered list endpoints return first page only; no cancellation endpoints; no Idempotency-Key.
