@@ -1,0 +1,28 @@
+{
+  "name": "warmroute",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["shared", "backend", "frontend", "tests"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run db:up && npm test -w tests",
+    "test:unit": "npm run test:unit -w tests",
+    "db:up": "bash scripts/dynamodb-local.sh up",
+    "db:down": "bash scripts/dynamodb-local.sh down",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "seed": "npm run seed -w backend",
+    "reset": "npm run reset -w backend",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

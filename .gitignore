@@ -3,6 +3,7 @@ node_modules/
 .aws-sam/
 dist/
 coverage/
+*.tsbuildinfo
 
 # Secrets and local environment (never commit)
 .env

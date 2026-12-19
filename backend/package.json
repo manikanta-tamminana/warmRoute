@@ -1,0 +1,36 @@
+{
+  "name": "@warmroute/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "dev": "tsx watch src/local/server.ts",
+    "start": "tsx src/local/server.ts",
+    "seed": "tsx src/local/seed.ts",
+    "reset": "tsx src/local/seed.ts --reset",
+    "bundle": "node scripts/bundle.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.700.0",
+    "@aws-sdk/lib-dynamodb": "^3.700.0",
+    "@warmroute/shared": "*",
+    "ulid": "^2.3.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.140",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0"
+  },
+  "exports": {
+    "./router": "./src/router.ts",
+    "./scoring": "./src/scoring.ts",
+    "./config": "./src/config.ts",
+    "./db": "./src/db.ts",
+    "./context": "./src/context.ts",
+    "./table": "./src/local/table.ts",
+    "./auth": "./src/auth.ts",
+    "./allocation": "./src/domain/allocation.ts"
+  }
+}
