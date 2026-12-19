@@ -1,6 +1,6 @@
-# WarmRoute — Project State (updated 2026-12-19, after the completion pass)
+# WarmRoute — Project State (updated 2026-12-19, after the comprehensive test phase)
 
-"Verified" = a command/browser check was executed and its output observed in this session. The comprehensive test phase is still to come.
+"Verified" = a command/browser check was executed and its output observed in this session. 
 
 ## Repository
 - Branch `feature/mvp-implementation`. Pushed to `origin`: commits up to `419c5a9`. Later commits are local only (see git log). `main` and the four locked worktrees (`worktree-*` at `dbedc25`) are untouched (DEC-030).
@@ -20,14 +20,19 @@ Owner-approved: DEC-001…008, 010, 012, 014–017. Engineering decisions (not o
 | Docs: README, architecture, data model, API contract (§10), setup, security, troubleshooting, testing strategy, demo script, submission checklist, decisions | Written; keep §"Verified" separate below |
 | Demo video | Not recorded (script/shot list ready) |
 
-## Checks performed (not a substitute for the planned full test phase)
-- `npx vitest run --root tests`: **8 files, 59 tests passed** (DynamoDB Local 3.3.2): scoring, schemas, inventory/shelters/allocation, lifecycle, 2/10/25-way claim races, security, management (cancel, unassign, dashboard activity), API end-to-end.
-- `tsc` for backend, tests, frontend; `eslint .`; `vite build`; `cfn-lint`; `sam validate --lint`; `sam build`: pass.
-- `sam local start-api` (Docker Lambda containers): health, 401, dashboard, and 3 parallel claims → 200/409/409 (manual curl).
-- **Real browser (headless Google Chrome via Playwright-core, scripted, manual):** all 9 pages render signed out and as coordinator with no page errors; wrong coordinator key shows an error; donation form, request form, dry run and confirmed allocation run worked through the UI; three browser contexts clicked Claim on the same delivery → 1 success toast, 2 "already claimed" toasts, API shows one owner; the winner moved it to IN_TRANSIT then DELIVERED; dashboard, request and deliveries data updated; new Unassign, Cancel-request, volunteer-activity and allocated-stock UI checked once. Screenshots were saved to a scratch directory (not committed). Scripts are in `tests/e2e/` (exploratory only).
+## Verified results (comprehensive test phase; full detail in docs/test-report.md)
+- `npx vitest run --root tests`: **16 files, 96 tests passed**, three consecutive runs (DynamoDB Local 3.3.2).
+- `npm run test:e2e` (real Chrome + real API + DynamoDB Local, fresh reset): **5 files, 30 tests passed**, two consecutive runs. Covers all 9 pages, the full donation→delivery→dashboard workflow, a 3-browser claim race, token lifecycle, validation, XSS, loading/empty/error states, accessibility heuristics, phone/tablet layouts, raw HTTP (413, CORS, headers).
+- `tsc` (backend, tests, frontend), `eslint .`, `vite build`, `cfn-lint`, `sam validate --lint`, `sam build`: clean.
+- SAM local (Lambda containers): 25-way and 10-way claim races → exactly one 200, the rest 409, one audit event.
+- Local latency baseline recorded (test-report §5); `npm audit` reviewed (test-report §4).
+- Defects found and fixed: 503 under concurrent deliveries of one request; local server 400/connection reset instead of 413 for large bodies; six endpoints missing from the contract table.
 
-## Known limitations (see decisions DEC-027/036/037)
-Greedy allocation starvation; 25 allocations per run; dashboard aggregates bounded (500/query); unfiltered lists return first page per status; cancelling an allocated request unsupported; one shared coordinator secret; rejected operations are logged, not audited; GSI reads strongly consistent only on DynamoDB Local; real-AWS concurrency and SSM secret path unverified; no automated browser suite; accessibility not audited; mobile layout not checked in a browser; React Router v6 future-flag console warnings (harmless).
+## Not verified (see test-report §7)
+Real AWS behaviour (deployment, real transaction contention, GSI eventual consistency, IAM, SSM, API Gateway), other browsers, real devices, screen readers, contrast, soak/load, mutation testing, visual regression, demo video, hackathon form.
+
+## Known limitations (see decisions DEC-027/036/037/038)
+Greedy allocation starvation; 25 allocations per run; dashboard aggregates bounded (500/query); unfiltered lists return first page per status; cancelling an allocated request unsupported; one shared coordinator secret; rejected operations are logged, not audited; GSI reads strongly consistent only on DynamoDB Local; real-AWS concurrency and SSM secret path unverified; accessibility only checked with automated heuristics; Chrome only; React Router v6 future-flag console warnings (harmless); npm audit reports unfixed advisories in zod 3, react-router 6 and dev tooling (risk-assessed in test-report §4, upgrades are breaking and deferred).
 
 ## Not yet done / owner actions
-Comprehensive test phase (next); record the demo; confirm hackathon rules/deadline (not accessible here); approve and perform pushes/merge; any AWS deployment (needs account, budget, approval).
+Decide on the dependency upgrades (zod 4, react-router 7, vite/vitest majors); record the demo; confirm hackathon rules/deadline (not accessible here); approve and perform pushes/merge; any AWS deployment (needs account, budget, approval).

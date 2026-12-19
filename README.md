@@ -1,7 +1,7 @@
 # WarmRoute — Winter Relief Coordination and Delivery Platform
 Winter Hacks 2026 project. Connects donors, shelters, coordinators and volunteers.
 
-**Status:** locally functional; 59 automated tests pass on DynamoDB Local; a scripted browser check of the UI workflow was run; **not deployed to AWS**; the full test phase is still pending. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
+**Status:** locally functional; 96 unit/integration/concurrency/security tests and 30 real-browser end-to-end tests pass against DynamoDB Local (see [docs/test-report.md](docs/test-report.md)); **not deployed to AWS**; real-AWS behaviour is untested. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
 
 ## Problem and solution
 Relief is fragmented: stock is double-promised and deliveries are duplicated or missed. WarmRoute records donations as inventory, lets coordinators register shelters and requests, allocates scarce stock by an explainable integer urgency score (partial fulfilment allowed, never oversold), generates delivery tasks, and lets volunteers claim them — exactly one volunteer wins a contested claim (DynamoDB conditional transaction).
@@ -24,7 +24,8 @@ npm install && cp .env.example .env     # set COORDINATOR_KEY
 npm run db:up && npm run reset          # DynamoDB Local + SEED DATA (fictional)
 npm run dev:backend                     # :3000
 npm run dev:frontend                    # :5173
-npm test                                # unit + integration (DynamoDB Local required)
+npm test                                # unit + integration + concurrency + security (DynamoDB Local required)
+npm run test:e2e                        # starts the stack, runs the Chrome browser suite, stops it
 ```
 Details: [setup](docs/setup-guide.md), [troubleshooting](docs/troubleshooting.md), [security](docs/security.md). Demo: [docs/demo-script.md](docs/demo-script.md).
 
@@ -32,4 +33,4 @@ Details: [setup](docs/setup-guide.md), [troubleshooting](docs/troubleshooting.md
 SAM template defines HTTP API, five Lambda functions (least-privilege IAM per function), DynamoDB table, SSM-held coordinator secret and log groups. Validated (`sam validate --lint`, `cfn-lint`), built (`sam build`) and served locally (`sam local start-api` with Docker Lambda containers + DynamoDB Local). No cloud deployment has been made.
 
 ## Known limitations
-Concurrency verified on DynamoDB Local only; UI not browser-tested; one shared coordinator secret; bounded dashboard aggregates; unfiltered list endpoints return first page only; no cancellation endpoints; no Idempotency-Key.
+Concurrency verified on DynamoDB Local (and SAM-local Lambda containers) only; browser tests ran in Chrome only; open `npm audit` advisories in zod 3 / react-router 6 / dev tooling (test-report §4); one shared coordinator secret; bounded dashboard aggregates; unfiltered list endpoints return first page only; no cancellation endpoints; no Idempotency-Key.

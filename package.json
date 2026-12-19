@@ -3,8 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["shared", "backend", "frontend", "tests"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend",
+    "tests"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run db:up && npm test -w tests",
@@ -16,7 +23,8 @@
     "seed": "npm run seed -w backend",
     "reset": "npm run reset -w backend",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:e2e": "bash scripts/e2e.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

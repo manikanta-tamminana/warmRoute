@@ -48,7 +48,19 @@ API Gateway HTTP API → Lambda (Node.js/TypeScript). JSON only (`application/js
 | `POST /v1/tasks/{id}/status` | volunteer | 200 DeliveryTask | `{status: "IN_TRANSIT"|"DELIVERED"}`; claimer only; valid transitions only |
 | `GET /v1/audit` | 🔒 | 200 list | filters `entityType`+`entityId`, or recent feed (newest first) |
 | `GET /v1/dashboard` | 🔒 | 200 | bounded aggregates: active requests ranked by current urgency, inventory by category, task counts by status, recent audit |
-No cancel endpoints in v1 (U13).
+No cancel endpoint for allocated requests or tasks in v1 (U13); see §10 for the two recovery endpoints.
+
+### 3a. Endpoints added after the v4 draft (implemented; engineering decisions DEC-032, DEC-035)
+| Method & path | Auth | Success | Purpose |
+|---|---|---|---|
+| `GET /v1/donors` | 🔒 | 200 list | donors (name, id, createdAt; no contact) for the donation form |
+| `GET /v1/volunteers` | 🔒 | 200 list | volunteers with `hasActiveToken`; contact visible to the coordinator only; never a token or hash |
+| `GET /v1/inventory/summary` | none | 200 `{rows, truncated}` | per-category `quantityTotal`, `quantityAvailable`, `quantityAllocated`, `lots` |
+| `PATCH /v1/shelters/{id}` | 🔒 | 200 Shelter | partial update of name, address, capacity, occupants, contact; `occupants <= capacity` enforced on the merged result |
+| `POST /v1/requests/{id}/cancel` | 🔒 | 200 SupplyRequest | OPEN request with nothing allocated only; else `409 INVALID_STATE_TRANSITION` |
+| `GET /v1/allocations/runs` | 🔒 | 200 list | allocation run history, newest first |
+| `GET /v1/tasks/{id}` | none | 200 DeliveryTask | one task |
+| `POST /v1/tasks/{id}/unassign` | 🔒 | 200 DeliveryTask | CLAIMED/IN_TRANSIT → OPEN (recovery); else `409 INVALID_STATE_TRANSITION` |
 
 ## 4. Schemas
 ```ts

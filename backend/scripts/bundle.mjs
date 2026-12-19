@@ -1,5 +1,4 @@
 // Bundles each grouped Lambda handler (with @warmroute/shared and deps) into infra/.bundle/<name>/<name>.mjs.
-/* global console */
 import { build } from "esbuild";
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';

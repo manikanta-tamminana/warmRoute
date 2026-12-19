@@ -10,7 +10,7 @@ Prep: `npm run reset`, start backend + frontend, open two browser windows (coord
 | 1:15–1:45 | Allocation | Preview, then run. Show partial fulfilment and "insufficient inventory" reason; deliveries generated. |
 | 1:45–2:20 | Volunteer (two windows) | Asha and Ben press Claim on the same delivery at the same time: exactly one succeeds, the other sees "already claimed" (HTTP 409). Winner: Start transit → Mark delivered. |
 | 2:20–2:40 | Dashboard / Deliveries | Completed deliveries and delivered units update; **Volunteer activity** table shows the winner; delivery timeline shows timestamps. |
-| 2:40–3:00 | Architecture slide | "DynamoDB conditional writes and transactions guarantee one winner; Lambda + HTTP API defined in SAM, run locally with SAM CLI and DynamoDB Local — not deployed to AWS. 59 automated tests incl. a 25-way claim race." Impact: faster, fairer, auditable relief — no invented statistics. |
+| 2:40–3:00 | Architecture slide | "DynamoDB conditional writes and transactions guarantee one winner; Lambda + HTTP API defined in SAM, run locally with SAM CLI and DynamoDB Local — not deployed to AWS. 126 automated tests incl. a 25-way claim race, also run through SAM-local Lambda containers." Impact: faster, fairer, auditable relief — no invented statistics. |
 
 Recording: no recording tool was used in this session; record with QuickTime/OBS following the table. Do not edit in claims that are not shown on screen.
 

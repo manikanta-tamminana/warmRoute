@@ -33,6 +33,12 @@
     "./context": "./src/context.ts",
     "./table": "./src/local/table.ts",
     "./auth": "./src/auth.ts",
-    "./allocation": "./src/domain/allocation.ts"
+    "./allocation": "./src/domain/allocation.ts",
+    "./handlers/read": "./src/handlers/read.ts",
+    "./handlers/intake": "./src/handlers/intake.ts",
+    "./handlers/tasks": "./src/handlers/tasks.ts",
+    "./handlers/admin": "./src/handlers/admin.ts",
+    "./handlers/allocation": "./src/handlers/allocation.ts",
+    "./keys": "./src/keys.ts"
   }
 }

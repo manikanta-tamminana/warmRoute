@@ -10,6 +10,8 @@ import { auditPut, type TransactItem } from './audit.js';
 const TABLE = (ctx: Ctx) => ctx.config.tableName;
 type Item = Record<string, unknown>;
 const MAX_ATTEMPTS = 3;
+/** DELIVERED contends on the request's delivered-quantity compare-and-set, so it gets a larger (still bounded) budget. */
+const MAX_DELIVER_ATTEMPTS = 10;
 
 export const toTask = (i: Item) => strip<DeliveryTask>(i);
 
@@ -160,7 +162,8 @@ export async function advanceTask(
   correlationId: string,
 ): Promise<DeliveryTask> {
   const expected = NEXT[target];
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  const attempts = target === 'DELIVERED' ? MAX_DELIVER_ATTEMPTS : MAX_ATTEMPTS;
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const task = await getTaskItem(ctx, taskId);
     if (task.claimedBy !== caller.volunteerId) throw forbidden('Task is not claimed by you');
     if (task.status !== expected) throw conflict('INVALID_STATE_TRANSITION', `Cannot move a ${String(task.status)} task to ${target}`);
@@ -212,7 +215,7 @@ export async function advanceTask(
       const c = cancellation(err);
       if (!c) throw err;
       if (c.reasons[0] === 'ConditionalCheckFailed') throw unauthorized();
-      if (c.reasons.includes('TransactionConflict')) await sleep(10 * (attempt + 1));
+      await sleep(5 + Math.floor(Math.random() * 15 * (attempt + 1))); // jittered backoff on contention
     }
   }
   throw unavailable();

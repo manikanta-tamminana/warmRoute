@@ -14,3 +14,5 @@
 | `sam build` cannot find `@warmroute/shared` | Run through `bash infra/scripts/sam-local.sh` (it bundles with esbuild first via `npm run bundle -w backend`). |
 | `sam local` first start is slow | It pulls the Lambda container image once. |
 | Node warnings about engine | Project targets Node 22 (`.nvmrc`); Node 26 also ran the tests and local server here. |
+| `npm run test:e2e` fails to launch the browser | Needs Google Chrome at `/Applications/Google Chrome.app` or set `CHROME_PATH`. |
+| e2e tests fail on a stack with old data | Run through `npm run test:e2e` (it resets the table first); the suite assumes the seed baseline. |

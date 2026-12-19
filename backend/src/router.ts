@@ -220,6 +220,13 @@ const routes: Route[] = [
 
 export const CATEGORY_LIST = CATEGORIES;
 
+/** Route group that serves a method+path, or undefined if no route exists (used by template-drift tests). */
+export function resolveGroup(method: string, path: string): Group | undefined {
+  return routes.find((r) => r.method === method && r.pattern.test(path))?.group;
+}
+/** Route metadata for tests (e.g. drift between the router and infra/template.yaml). */
+export const routeList = routes.map((r) => ({ method: r.method, source: r.pattern.source, group: r.group }));
+
 function errorResponse(requestId: string, status: number, code: string, message: string, details?: { field: string; issue: string }[]): HttpResponse {
   const body: ApiErrorBody = { error: { code, message, ...(details ? { details } : {}), requestId } };
   return { status, body };
