@@ -1,6 +1,6 @@
 # WarmRoute — CLAUDE.md
 
-> STATUS: ARCHITECTURE FREEZE STEP 1. Ten owner decisions are APPROVED and recorded in `docs/decisions.md` (the authoritative register); everything not marked APPROVED there is still a proposal or unresolved. No implementation has started; nothing is tested.
+> STATUS: ARCHITECTURE FREEZE STEP 2. Owner decisions are recorded in `docs/decisions.md` (the authoritative register); anything not marked APPROVED there is still a proposal or unresolved. No implementation has started; nothing is tested.
 > Owner: solo developer (hackathon + interview context). Every architectural decision must be explainable by the owner.
 
 ## 1. Product
@@ -53,7 +53,7 @@ Backend, frontend and tests must conform to these documents; if code needs a cha
 | `frontend/` | Frontend developer (owner + main Claude session) | Talks to backend only via the HTTP contract. No direct AWS SDK use. |
 | `infra/` | `aws-engineer` | `template.yaml`, `samconfig.toml` (no account IDs/secrets), local-dev scripts, IAM. May not edit `backend/` or `frontend/`. |
 | `tests/` | `testing-engineer` | All tests (unit, integration, concurrency, security, e2e) and reports. May not edit production code; reports defects instead. |
-| `shared/` | Owner + main Claude session (proposed, not yet approved: DEC-014) | Zod schemas and derived TypeScript types only (DEC-008). No AWS SDK, no I/O. Backend and frontend import from it. |
+| `shared/` | Backend developer (approved, DEC-014) | Shared Zod schemas and derived TypeScript types only (DEC-008). No AWS SDK, no I/O. Frontend imports from it read-only; changes to it go through the backend developer and must match `docs/api-contract.md`. |
 | `docs/`, `CLAUDE.md` | Owner (agents propose changes) | Contract and data-model changes need approval. |
 
 Integration boundaries:
@@ -63,14 +63,14 @@ Integration boundaries:
 - Tests ↔ Backend: tests invoke handlers/API; they never reach into private internals beyond exported functions.
 - Agents must not overwrite files outside their ownership. Cross-boundary needs go through the owner.
 
-Git layout: `main` plus four locked worktrees under `.claude/worktrees/`: `backend`, `frontend`, `aws`, `testing` (branches `worktree-<name>`), all still at the initial commit and **kept locked** until the owner approves unlocking. The planning documents are committed on `main` first (DEC-009); `.claude/worktrees/` is git-ignored. How worktrees map to folders, and how work merges back, remains unresolved (U6).
+Git layout: `main` plus four worktrees under `.claude/worktrees/`, each with one responsibility (DEC-017): `backend` → `backend/` and `shared/`; `frontend` → `frontend/`; `aws` → `infra/`; `testing` → `tests/` (branches `worktree-<name>`). Work merges into `main` **one branch at a time** after owner review. The merge order is UNRESOLVED. The planning baseline is committed on `main`; the worktrees are currently locked by running Claude sessions and are not unlocked until the owner approves. `.claude/worktrees/` is git-ignored.
 
 ## 6. Engineering rules
 - TypeScript `strict` everywhere. Validate every request body at the Lambda boundary (schema validation; library choice is U4).
 - Money-like/quantity values are integers in a defined unit; never floats.
 - All state-changing writes use DynamoDB conditional writes or transactions (see `docs/data-model.md` §4). Never an unguarded read-then-write: claims and inventory use atomic conditional updates; the request status update uses a compare-and-set condition with bounded retry.
 - Every state change writes immutable audit events (one per entity touched, sharing a `correlationId`) in the same transaction.
-- Errors use one consistent envelope (see API contract). Never leak stack traces or internal IDs of other tenants.
+- Errors use one consistent envelope (see API contract). Never leak stack traces or internal identifiers or data belonging to other users.
 - Urgency scoring must be **explainable** and **integer-valued** (DEC-005): the score breakdown is stored and returned with each allocation. Allocation is deterministic greedy partial fulfilment (DEC-006).
 - Secrets: coordinator secret from SSM/env; volunteer tokens are generated server-side, returned once, stored only as hashes, compared in constant time, never logged and never returned by any later response.
 - Structured JSON logs (CloudWatch); no PII or secrets in logs.
@@ -81,21 +81,21 @@ To be filled in once scaffolding is approved and created. Do not invent commands
 
 ## 8. Unresolved decisions (do not silently decide)
 Consolidated from CLAUDE.md, the AWS plan and the testing plan. Recommendations are in the referenced documents.
-- **U1 Auth: APPROVED in part** (DEC-001/002/003). Still unresolved: who may create donations without creating fictitious inventory (DEC-015), who may create supply requests (coordinator-only is proposed), token rotation/revocation (DEC-016).
-- **U2 Urgency scoring: integer score and deterministic greedy allocation APPROVED** (DEC-005/006). Still proposed: factors, weights, caps (200 occupants, 48 h), need-category map, floor rounding, FIFO lot order (data-model §5).
+- **U1 Auth: APPROVED** (DEC-001/002/003/012/015/016): coordinator secret; individual hashed volunteer tokens with public ids; coordinator-only donation and request creation; one active token per volunteer, coordinator-controlled revocation and replacement. Open details: token endpoint paths (DEC-019), what happens to a revoked volunteer's claimed tasks, donor-registration auth (DEC-022).
+- **U2 Urgency scoring: APPROVED** only: integer score, weights are integers summing to 100, deterministic greedy partial fulfilment (DEC-005/006/011a). **UNRESOLVED:** the scoring factors, each weight value, rounding rule, caps, weather treatment (DEC-011). No formula is decided.
 - **U3 Table design: APPROVED single table** (DEC-004). Weaker per-entity IAM is an accepted trade-off.
 - **U4 Libraries:** Zod APPROVED as a consequence of DEC-008. Vitest, fast-check, Playwright still proposed.
 - **U5 Shared types: APPROVED** `shared/` package of Zod schemas and derived types (DEC-008).
-- **U6 Git/worktrees:** committing the docs before unlocking worktrees is APPROVED (DEC-009). Four worktrees exist and stay locked; folder mapping and merge flow are UNRESOLVED.
+- **U6 Git/worktrees: APPROVED** worktree responsibilities and sequential merge (DEC-017). UNRESOLVED: merge order, unlock timing, whether `.claude/agents/` is committed.
 - **U7 Geography:** free-text address vs coordinates vs zones; any routing/distance? (recommended: none in v1).
-- **U8 Item taxonomy:** exactly six fixed categories APPROVED (DEC-007); the six names are UNRESOLVED (no list is documented; see decisions.md). Units and limits still open.
+- **U8 Item taxonomy: APPROVED categories** (DEC-007): `FOOD`, `DRINKING_WATER`, `CLOTHING`, `BLANKETS_BEDDING`, `HEATING_SUPPLIES`, `HYGIENE_SANITATION`. Units and limits still open.
 - **U9 Delivery lifecycle:** release endpoint (proposed) and any claim expiry (recommended: lazy, no sweeper).
 - **U10 Allocation trigger:** coordinator-triggered (recommended) vs automatic.
 - **U11 Region, environments, budget, AWS account;** D12 budget amount and alert email.
 - **U12 CI provider and whether CI ever deploys** (recommended: no).
 - **U13 Cancellation:** CANCELLED states exist but no endpoints in v1.
 - **D3 Function granularity:** 5 grouped functions (recommended), needs backend agreement.
-- **D4 / U-T1 Runtime:** Lambda Node 24 vs 22; pin local Node accordingly (machine has non-LTS Node 26).
+- **D4 / U-T1 Runtime:** UNRESOLVED (DEC-021): Lambda runtime vs the machine's non-LTS Node 26; pin local Node accordingly.
 - **D8 Frontend hosting:** local for demo (recommended) vs S3/CloudFront.
 - **D10 PITR, D11 throttle values, D17 DynamoDB Local persistence.**
 - **U-T2 Tooling:** SAM CLI, cfn-lint and pinned DynamoDB Local APPROVED and installed (DEC-010; versions in decisions.md). `checkov` and AWS CLI were not approved and are not installed.

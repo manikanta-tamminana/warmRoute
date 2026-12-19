@@ -30,7 +30,7 @@ Deliberately not used: Cognito (no login requirement), WAF/CloudFront (paid; WAF
 | Function | Routes | DynamoDB actions | SSM |
 |---|---|---|---|
 | ReadFn | public GETs, health | GetItem, Query | yes (contact visibility) |
-| IntakeFn | POST donors, donations, volunteers, shelters, shelter requests | PutItem, UpdateItem, ConditionCheckItem | yes |
+| IntakeFn | POST donors, volunteers (public); POST donations, shelters, shelter requests, volunteer token replace/revoke (coordinator-only; token routes PROPOSED, DEC-019) | PutItem, UpdateItem, ConditionCheckItem | yes |
 | AllocationFn | POST allocations/run | GetItem, Query, PutItem, UpdateItem, ConditionCheckItem | yes |
 | TaskFn | claim, release, status | GetItem, UpdateItem, PutItem, ConditionCheckItem | no |
 | AdminFn | GET audit, dashboard | GetItem, Query | yes |
@@ -69,4 +69,4 @@ Lambda ~$0.20/M requests (arm64, free tier 1M); HTTP API ~$1/M; DynamoDB on-dema
 Request not addressable by id; sparse inventory index not atomic; hot GSI partitions (audit) → day buckets; GSI staleness → conditions on base items and consistent re-reads; allocation run vs 30 s limit → 25 cap and per-allocation transactions; counters would conflict → none; claim lacked volunteer check and idempotency; transaction/size limits → donation cap 20; unindexed filter combinations → one filter at a time; cursor tampering → validated, bound cursor; public writes spam-prone → coordinator-only request creation (proposal); GSI/table prefix confusion → renamed; single-table IAM cannot restrict by entity (accepted trade-off); Idempotency-Key deferred; task expiry via explicit release, not TTL.
 
 ## 11. AWS-engineer decisions
-D1 region/envs; D3 function granularity (5 grouped, needs backend agreement); D4 runtime 24 vs 22; D8 frontend hosting (keep local for demo); D9 contact visibility via coordinator key; D10 PITR off for throwaway dev stack; D11 throttle values; D12 monthly budget amount and alert email (suggest $10); D14 manual weather entry; D17 DynamoDB Local volume vs in-memory.
+D1 region/envs; D3 function granularity (5 grouped, needs backend agreement); D4 runtime: UNRESOLVED (DEC-021; `sam init` in SAM CLI 1.175.0 lists nodejs24.x and nodejs26.x, which does not prove Lambda availability; verify before pinning); D8 frontend hosting (keep local for demo); D9 contact visibility via coordinator key; D10 PITR off for throwaway dev stack; D11 throttle values; D12 monthly budget amount and alert email (suggest $10); D14 manual weather entry (UNRESOLVED with DEC-011); D17 DynamoDB Local volume vs in-memory.

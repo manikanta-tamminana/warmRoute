@@ -1,16 +1,16 @@
-# WarmRoute API Contract (DRAFT v3 — decisions DEC-001..DEC-010 applied; see docs/decisions.md)
+# WarmRoute API Contract (DRAFT v4: owner decisions through freeze step 2 applied; see docs/decisions.md)
 
 API Gateway HTTP API → Lambda (Node.js/TypeScript). JSON only (`application/json`). Base path `/v1`. Timestamps ISO-8601 UTC. IDs are ULIDs. Quantities are integers. Keys and storage: see `docs/data-model.md`. Revised after AWS and testing reviews (changes in §8).
 
 ## 1. Auth (APPROVED: DEC-001, DEC-002, DEC-003)
-- **Coordinator:** 🔒 endpoints require `X-Coordinator-Key` (the coordinator secret), compared in constant time against a secret from SSM (local: untracked `.env`). **No configured secret → fail closed** (all 🔒 endpoints reject; startup check). Sensitive coordinator operations (all 🔒 rows in §3: shelter registration, supply-request creation (proposed), allocation run, audit, dashboard, and reading `contact` fields) are coordinator-only.
-- **Volunteers:** `POST /volunteers` returns `{volunteerId, token, ...}`; the `token` is a server-generated secret (≥256 bits) shown **once** and stored only as a hash. Volunteer-only actions (claim, release, status) require **both** `X-Volunteer-Id` (public identifier) and `X-Volunteer-Token` (secret). Header names are PROPOSED (DEC-002); the id/token separation is approved.
+- **Coordinator:** 🔒 endpoints require `X-Coordinator-Key` (the coordinator secret), compared in constant time against a secret from SSM (local: untracked `.env`). **No configured secret → fail closed** (all 🔒 endpoints reject; startup check). Coordinator-only operations: shelter registration, **donation creation**, **supply-request creation**, allocation run, volunteer token replace/revoke, audit, dashboard, and reading `contact` fields.
+- **Volunteers:** `POST /volunteers` returns `{volunteerId, token, ...}`; the `token` is a server-generated secret (≥256 bits) shown **once** and only its hash is stored. Volunteer-only actions (claim, release, status) require **both** `X-Volunteer-Id` (public identifier) and `X-Volunteer-Token` (secret) (header names APPROVED, DEC-002). **One active token per volunteer.** The coordinator can **replace** the token (new token shown once to the coordinator in that response; the old one stops working immediately) or **revoke** it (no volunteer action works until a replacement is issued). `volunteerId` and already-claimed tasks are unaffected. Endpoint shapes for replace/revoke are PROPOSED (§3, DEC-019).
 - `volunteerId` is public and may appear in responses (e.g. `claimedBy`); it is not a credential. No response, error, log or audit payload ever contains a volunteer token, a token hash, or the coordinator secret.
 - Unknown volunteer id and wrong token both return the same `401` (no enumeration). A valid volunteer acting on another volunteer's task gets `403`.
 - Any request carrying an invalid `X-Coordinator-Key` returns `401`, even on public endpoints. The coordinator secret grants nothing on volunteer-only actions.
 - Audit `actor` is `coordinator`, `volunteer:<volunteerId>` or `anonymous`. One shared coordinator secret means individual coordinators are indistinguishable (stated limitation).
-- **Fictitious inventory:** `POST /donations` must not be callable anonymously with effect on allocatable inventory. The mechanism is **UNRESOLVED (DEC-015)**; until it is approved the endpoint is not implementable as written.
-- Token loss, rotation and revocation: UNRESOLVED (DEC-016). Other public state-creating endpoints are exposed to spam; protection is throttling, size limits and validation (HTTP API has no WAF).
+- **Fictitious inventory:** `POST /donations` is coordinator-only (DEC-015), so anonymous callers cannot create allocatable stock. `POST /donors` and `POST /volunteers` remain public; donor-registration auth is UNRESOLVED (DEC-022) and is harmless to inventory.
+- Token loss is handled by coordinator replacement (DEC-016). Other public state-creating endpoints are exposed to spam; protection is throttling, size limits and validation (HTTP API has no WAF).
 
 ## 2. Conventions
 - Lists: `{ "items": [...], "nextCursor": string|null }`; `limit` default 25, 1–100. A page may hold fewer than `limit` items even when `nextCursor` is non-null (filtering); clients continue until `nextCursor` is null. The cursor is an opaque, server-validated token bound to the query type; tampered or foreign cursors → `400 VALIDATION_ERROR`.
@@ -18,9 +18,9 @@ API Gateway HTTP API → Lambda (Node.js/TypeScript). JSON only (`application/js
 ```json
 { "error": { "code": "TASK_ALREADY_CLAIMED", "message": "…", "details": [{"field":"quantity","issue":"must be > 0"}], "requestId": "…" } }
 ```
-- Codes: `400 VALIDATION_ERROR` (also malformed ids), `401 UNAUTHORIZED` (missing/invalid coordinator key; missing/unknown volunteer id or wrong token), `403 FORBIDDEN` (volunteer acting on another's task), `404 NOT_FOUND` (also unknown route), `405 METHOD_NOT_ALLOWED`, `409` (`TASK_ALREADY_CLAIMED`, `INSUFFICIENT_INVENTORY`, `INVALID_STATE_TRANSITION`, `REQUEST_NOT_ALLOCATABLE`), `413 PAYLOAD_TOO_LARGE`, `429 TOO_MANY_REQUESTS`, `500 INTERNAL` (generic message), `503 TEMPORARILY_UNAVAILABLE` (transaction conflict persisting after 3 retries, or DynamoDB throttling).
+- Codes: `400 VALIDATION_ERROR` (also malformed ids), `401 UNAUTHORIZED` (missing/invalid coordinator key; missing/unknown volunteer id or wrong token), `403 FORBIDDEN` (volunteer acting on another's task), `404 NOT_FOUND` (also unknown route), `405 METHOD_NOT_ALLOWED`, `409` (`TASK_ALREADY_CLAIMED`, `INVALID_STATE_TRANSITION`), `413 PAYLOAD_TOO_LARGE`, `429 TOO_MANY_REQUESTS`, `500 INTERNAL` (generic message), `503 TEMPORARILY_UNAVAILABLE` (transaction conflict persisting after 3 retries, or DynamoDB throttling).
 - Unknown JSON fields rejected (top level and nested). Body ≤ 64 KB, enforced in code. Requests without JSON content type on POST → 400.
-- Limits: strings ≤ 200 chars (`note` ≤ 500), `items[]` per donation 1–20, quantity 1–100000, `weatherSeverity` integer 0–10, `occupants`/`capacity` integer 0–10000. (Proposed values; finalize with U8.)
+- Limits: strings ≤ 200 chars (`note` ≤ 500), `items[]` per donation 1–20, quantity 1–100000, `occupants`/`capacity` integer 0–10000. (Proposed values; finalize with U8.)
 - CORS: only the configured frontend origin (local `http://localhost:5173`); allowed headers `Content-Type, X-Coordinator-Key, X-Volunteer-Id, X-Volunteer-Token`.
 - No `Idempotency-Key` in v1. Claim is naturally idempotent for the same volunteer.
 - Server clock supplies all times. Logs never include bodies, headers or keys.
@@ -30,16 +30,18 @@ API Gateway HTTP API → Lambda (Node.js/TypeScript). JSON only (`application/js
 |---|---|---|---|
 | `GET /v1/health` | none | 200 | Liveness only (no dependency details) |
 | `POST /v1/donors` | none | 201 Donor | `{name, contact}` |
-| `POST /v1/donations` | **UNRESOLVED (DEC-015)** — must not be anonymous | 201 `{donation, lots[]}` | `{donorId, items:[{category, unit, quantity}]}`; `category` is one of the six fixed categories (DEC-007) |
+| `POST /v1/donations` | 🔒 | 201 `{donation, lots[]}` | `{donorId, items:[{category, unit, quantity}]}`; `category` is one of the six fixed categories (DEC-007); audit actor `coordinator` |
 | `GET /v1/inventory` | none | 200 list | filters `category`, `availableOnly`; no contact data |
 | `POST /v1/volunteers` | none | 201 `{volunteerId, name, createdAt, token}` | `{name, contact}`; `token` returned only in this response, never again; no `contact` echoed |
+| `POST /v1/volunteers/{id}/token` | 🔒 (shape PROPOSED, DEC-019) | 200 `{volunteerId, token}` | replace: issues a new token (shown once), invalidates the old one; unknown volunteer `404`; audit event |
+| `DELETE /v1/volunteers/{id}/token` | 🔒 (shape PROPOSED, DEC-019) | 204 | revoke: volunteer actions fail with `401` until replaced; idempotent; unknown volunteer `404`; audit event |
 | `POST /v1/shelters` | 🔒 | 201 Shelter | `{name, address, capacity, occupants, contact}` |
 | `GET /v1/shelters`, `GET /v1/shelters/{id}` | none | 200 | `contact` returned only with a valid coordinator key |
-| `POST /v1/shelters/{id}/requests` | 🔒 (proposed, U1/U13) | 201 SupplyRequest | `{category, quantity, weatherSeverity, note?}`; coordinator enters requests on behalf of shelters in v1, which closes the open-write abuse path |
+| `POST /v1/shelters/{id}/requests` | 🔒 (APPROVED, DEC-012) | 201 SupplyRequest | `{category, quantity, note?}` plus a weather input whose existence and treatment are UNRESOLVED (DEC-011); coordinator enters requests on behalf of shelters |
 | `GET /v1/requests` | none | 200 list | filters `status`, `shelterId` (one filter at a time; `category` filtering is client-side in v1) |
 | `GET /v1/requests/{id}` | none | 200 | one request |
 | `GET /v1/requests/{id}/allocations` | none | 200 list | allocations with `scoreBreakdown` |
-| `POST /v1/allocations/run` | 🔒 (coordinator-only) | 200 `{allocations[], truncated, skipped[]}` | `{dryRun?: boolean}`; max 25 allocations per run; `dryRun` writes nothing |
+| `POST /v1/allocations/run` | 🔒 (coordinator-only) | 200 `{allocations[], truncated, skipped[]}` (each skipped entry has a `reason` of `INSUFFICIENT_INVENTORY` or `REQUEST_NOT_ALLOCATABLE`; vocabulary PROPOSED, DEC-020) | `{dryRun?: boolean}`; max 25 allocations per run; `dryRun` writes nothing |
 | `GET /v1/tasks` | none | 200 list | filters `status`, `volunteerId` (one at a time); no contact data |
 | `POST /v1/tasks/{id}/claim` | volunteer (id + token) | 200 DeliveryTask | atomic conditional claim, see §6a. Distinct outcomes: no/invalid credentials `401`; unknown task `404`; claimed by someone else `409 TASK_ALREADY_CLAIMED`; repeat by the same volunteer `200`, read-only, never regresses status |
 | `POST /v1/tasks/{id}/release` | volunteer | 200 DeliveryTask | (proposed, U9) claimer returns the task to OPEN |
@@ -50,13 +52,13 @@ No cancel endpoints in v1 (U13).
 
 ## 4. Schemas
 ```ts
-type Category = string;   // exactly six fixed values (DEC-007); the six names are UNRESOLVED
+type Category = 'FOOD' | 'DRINKING_WATER' | 'CLOTHING' | 'BLANKETS_BEDDING' | 'HEATING_SUPPLIES' | 'HYGIENE_SANITATION'; // approved, DEC-007
 interface Volunteer { volunteerId: string; name: string; createdAt: string; } // public view: no contact, no token, no tokenHash
-// POST /volunteers response additionally carries `token` once. Schemas are defined as Zod in `shared/` (DEC-008) and must match this file.
+// POST /volunteers (and token replace) additionally carry `token` once. Schemas are Zod in `shared/` (DEC-008) and must match this file.
 interface Allocation {
   allocationId: string; requestId: string; lotId: string; shelterId: string;
-  category: Category; quantity: number; score: number /* integer 0..10000 (DEC-005) */; scoringConfigVersion: string;
-  scoreBreakdown: { component: 'need'|'shortfall'|'occupancy'|'weather'|'wait';
+  category: Category; quantity: number; score: number /* integer (DEC-005); range follows from the unresolved factors, with integer weights summing to 100 */; scoringConfigVersion: string;
+  scoreBreakdown: { component: string /* factor ids UNRESOLVED, DEC-011 */;
                     value: number; weight: number; contribution: number /* all integers; contributions sum to score */ }[];
   createdAt: string;
 }
@@ -69,7 +71,7 @@ interface DeliveryTask {
 interface SupplyRequest {
   requestId: string; shelterId: string; category: Category;
   quantityRequested: number; quantityAllocated: number; quantityDelivered: number;
-  weatherSeverity: number; note?: string;
+  weatherSeverity?: number /* existence and treatment UNRESOLVED, DEC-011 */; note?: string;
   status: 'OPEN'|'PARTIALLY_ALLOCATED'|'ALLOCATED'|'FULFILLED'|'CANCELLED'; createdAt: string;
 }
 ```
@@ -93,7 +95,9 @@ Scores are integers computed at run time (data-model §5), requests ordered by s
 Lambda timeout 10 s (allocation 29 s; HTTP API's hard limit is 30 s). Transaction conflicts are retried up to 3 times server-side, then `503`.
 
 ## 8. Changes from v1
-Error codes and success codes specified; open-write abuse path closed by making request creation coordinator-only (proposal); fail-closed key handling; contact visibility rule; claim idempotent for same volunteer, unknown volunteer → 401; release endpoint added (proposed); Idempotency-Key and rate-limit header removed from v1; per-run cap and `truncated/skipped`; catch-all envelope; limits listed; `quantity` ↔ stored-field mapping stated; cursor rules; single-filter rule on list endpoints so every query maps to an index; `weatherSeverity` required.
+Error codes and success codes specified; open-write abuse path closed by making request creation coordinator-only (approved in v4, DEC-012); fail-closed key handling; contact visibility rule; claim idempotent for same volunteer, unknown volunteer → 401; release endpoint added (proposed); Idempotency-Key and rate-limit header removed from v1; per-run cap and `truncated/skipped`; catch-all envelope; limits listed; `quantity` ↔ stored-field mapping stated; cursor rules; single-filter rule on list endpoints so every query maps to an index; `weatherSeverity` required.
 
-## 9. Changes in v3 (applied owner decisions)
-Coordinator secret and per-volunteer hashed tokens with a separate public id (header names proposed); volunteer registration returns the token once; claim semantics tightened (condition `status = OPEN` only, read-only idempotent repeat, distinct 401/404/409 outcomes); integer scores; six fixed categories (names unresolved); donation authorization marked UNRESOLVED; schemas to be expressed as Zod in `shared/`. Still open and not decided here: DEC-015, DEC-016, unfiltered list behaviour, multi-category inventory pagination, `GET /tasks/{id}`, unused error codes `REQUEST_NOT_ALLOCATABLE` / `INSUFFICIENT_INVENTORY`.
+## 9. Change history
+**v3:** coordinator secret and per-volunteer hashed tokens with a separate public id; claim semantics tightened (`status = OPEN` only, read-only repeat, distinct 401/404/409); integer scores; donation authorization flagged.
+**v4 (freeze step 2):** six categories named (DEC-007); donation and request creation coordinator-only (DEC-015, DEC-012); header names approved (DEC-002); one active token per volunteer with coordinator replace/revoke (DEC-016; endpoint shapes proposed, DEC-019); `REQUEST_NOT_ALLOCATABLE` and `INSUFFICIENT_INVENTORY` moved from HTTP codes to `skipped[].reason` (proposed, DEC-020); the scoring factors, their names in `scoreBreakdown`, and the `weatherSeverity` input are UNRESOLVED (DEC-011).
+Still open and not decided here: unfiltered list behaviour, multi-category inventory pagination, `GET /tasks/{id}`, a volunteer lookup for coordinators, donor registration auth (DEC-022).

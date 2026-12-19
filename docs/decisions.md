@@ -1,70 +1,79 @@
 # WarmRoute Decision Register
 
-Authoritative. Status values: **APPROVED** (explicit owner decision), **PROPOSED** (recommended, not approved), **UNRESOLVED** (no decision). If another document disagrees with an APPROVED entry, this register wins and the disagreement is listed in §3.
+Authoritative. Status values: **APPROVED** (explicit owner decision), **PROPOSED** (recommended, not approved), **UNRESOLVED** (no decision). If another document disagrees with an APPROVED entry, this register wins and the disagreement is listed in §4.
 "Documented" means written in the planning documents. **Nothing in this repository is implemented or tested.**
-Mapping to older IDs: `CLAUDE.md` §8 uses U1–U13 plus D/U-T items; the DEC IDs below are the register's own.
+`CLAUDE.md` §8 keeps the older U/D/U-T labels; the DEC IDs below are the register's own and each row names the label it replaces.
 
 ## 1. Approved decisions
 
-| ID | Decision | Status | Rationale | Affected documents | Consequences / trade-offs |
-|---|---|---|---|---|---|
-| DEC-001 (U1) | Coordinator authentication uses a coordinator secret (`X-Coordinator-Key`), constant-time compare, from SSM (local env), fail closed if unset. | APPROVED | Simple, no extra AWS service, fits "no complex auth". | CLAUDE.md §3/§8, api-contract §1, aws-architecture §5 | One shared identity: coordinators are indistinguishable in audit. Secret leak = full coordinator access; rotation is manual. |
-| DEC-002 (U1) | Each volunteer has an individual secret token, generated server-side (≥256 bits), shown once, stored only as a SHA-256 hash, compared in constant time. | APPROVED | Closes impersonation via guessable/public ids; keeps audit actor meaningful. | data-model §1/§4.1/§6, api-contract §1/§3, testing-strategy §8a | No password recovery: a lost token needs re-registration or a rotation mechanism (DEC-016, UNRESOLVED). Fast hash is acceptable only because tokens are high-entropy random. **Header names `X-Volunteer-Id` + `X-Volunteer-Token` are PROPOSED**, not approved. |
-| DEC-003 (U1) | Public volunteer identifiers are separate from secret tokens; ids may appear in responses and keys, tokens/hashes never. | APPROVED | `claimedBy` is exposed by public task lists; it must not be a credential. | data-model §1, api-contract §1/§4 | Every volunteer action sends both id and token (one `GetItem` to authenticate). |
-| DEC-004 (U3) | Retain the single-table DynamoDB design (`WarmRoute`, GSI1/GSI2). | APPROVED | Already designed; one-query access patterns; one table in IaC. | data-model §2, aws-architecture §3, CLAUDE.md §8 | Coarser IAM (cannot restrict per entity without `LeadingKeys`), overloaded GSIs need careful key discipline, harder to explain than per-entity tables. |
-| DEC-005 (U2) | Urgency score is an integer. | APPROVED | Deterministic tie-breaks and hand-computable tests; no float drift. | data-model §5, api-contract §4/§6, CLAUDE.md §6, testing-strategy §8a | Weights become integers summing to 100; floor division is the *proposed* rounding rule (not separately approved). Score range 0..10000. |
-| DEC-006 (U2) | Allocation is deterministic greedy partial fulfilment. | APPROVED | Simple, explainable, testable. | data-model §4/§5, api-contract §6 | Not fair: the top-scoring request can take all stock of a category and starve lower ones; the 25-per-run cap can be consumed by high scorers. Documented, not mitigated. |
-| DEC-007 (U8) | Exactly six fixed supply categories. | APPROVED (count only) | Bounded index fan-out and validation. | data-model §1/§5, api-contract §3/§4 | **The six names are not documented anywhere** (see DEC-013). Need map, validation enum and inventory queries depend on them. |
-| DEC-008 (U4, U5) | A shared package (`shared/`) holds Zod schemas and TypeScript types derived from them. Zod is therefore adopted for validation. | APPROVED | One source of validation and types for frontend and backend. | CLAUDE.md §5/§8, api-contract §4 | `shared/` must stay free of AWS SDK and I/O. The API contract stays the source of truth; schemas must match it. Test libraries remain PROPOSED (Vitest, fast-check, Playwright). |
-| DEC-009 (U6, part) | Planning documents are committed before any development worktree is unlocked. | APPROVED | Worktrees currently cannot see the docs. | CLAUDE.md §5 | Worktrees stay locked after the commit until the owner approves. Mapping and merge flow remain open. |
-| DEC-010 (U-T2) | Install SAM CLI, cfn-lint and pinned DynamoDB Local after inspecting the environment. | APPROVED | Needed for local validation and DB tests. | aws-architecture §1, testing-strategy §1 | Installed 2026-12-17 (§4). Homebrew also pulled `python@3.15` as a dependency. Not installed: AWS CLI, checkov, pipx. |
-
-## 2. Proposed and unresolved decisions
-
-| ID | Decision | Status | Recommendation / implication | Blocks implementation? |
+| ID | Decision | Rationale | Affected documents | Consequences / trade-offs |
 |---|---|---|---|---|
-| DEC-011 (U2) | Factors, integer weights 30/20/20/20/10, caps (200 occupants, 2880 min), need map, floor rounding, FIFO lot order | PROPOSED | Accept; the need map needs DEC-013. | Scoring code/tests |
-| DEC-012 (U1) | Supply requests are created only by the coordinator | PROPOSED | Closes the open-write abuse path; shelters cannot self-serve. | Request endpoint |
-| DEC-013 (U8) | The six category names, units, limits | UNRESOLVED | The earlier CLAUDE.md draft listed only five examples ("blankets, coats, food, heaters, medicine…"); no sixth exists. I did not invent names. | Validation, scoring, inventory queries |
-| DEC-014 | Owner and rules for `shared/` | PROPOSED | Backend/frontend developer; no AWS SDK. | Scaffolding |
-| DEC-015 | How donation creation is authorized so unauthenticated users cannot create fictitious inventory | UNRESOLVED | Options: coordinator-only entry; donor token plus coordinator confirmation before lots become allocatable. The current contract row is marked unresolved. | `POST /donations`, allocation trust |
-| DEC-016 | Volunteer token loss, rotation, revocation | UNRESOLVED | Needed before real use; not needed for a demo. | No |
-| U6 (rest) | Worktree ↔ folder mapping and merge flow | UNRESOLVED | | Unlocking worktrees |
-| U7, U9, U10, U11, U12, U13 | Geography; release endpoint/expiry; allocation trigger; region/budget/account; CI; cancellation | UNRESOLVED/PROPOSED as in CLAUDE.md §8 | Unchanged by this step. | U9 touches the task model |
-| D3, D4/U-T1 | Five grouped functions; Lambda runtime vs Node 26 | UNRESOLVED | Pin Node (22 or 24, verify support). | Handler layout, template |
-| Other | Cursor mechanism, unfiltered list behaviour, multi-category pagination, `GET /tasks/{id}`, lot-index depletion, unused index `ALLOCLOT#`, PII in index projections, shelter `occupants` update, donor-existence check, unused error codes, real-DynamoDB concurrency run | UNRESOLVED | Listed in data-model §9 and api-contract §9. | Varies |
+| DEC-001 (U1) | Coordinator authentication uses a coordinator secret sent as `X-Coordinator-Key`, compared in constant time, from SSM (local env); fail closed if unset. | Simple; no extra AWS service. | CLAUDE.md §3, api-contract §1, aws-architecture §5 | One shared identity: coordinators are indistinguishable in audit. Manual rotation. |
+| DEC-002 (U1) | Each volunteer has an individual secret token, sent as `X-Volunteer-Token` with the public `X-Volunteer-Id`; generated server-side (≥256 bits), shown once, stored only as a SHA-256 hash, compared in constant time. Header names `X-Coordinator-Key`, `X-Volunteer-Id`, `X-Volunteer-Token` are approved. | Closes impersonation; keeps audit actor meaningful. | data-model §1/§4, api-contract §1, testing-strategy §8a | Fast hash is acceptable only because tokens are high-entropy random. |
+| DEC-003 (U1) | Public volunteer identifiers are separate from secret tokens; ids may appear in responses and keys, tokens and hashes never. | `claimedBy` is public. | data-model §1, api-contract §1/§4 | Each volunteer action needs id and token (one `GetItem` to authenticate). |
+| DEC-004 (U3) | Single-table DynamoDB (`WarmRoute`, GSI1/GSI2). | Designed; one-query access patterns. | data-model §2, aws-architecture §3 | Coarser IAM, overloaded GSIs, harder to explain than per-entity tables. |
+| DEC-005 (U2) | The urgency score is an integer. | Exact tie-breaks, hand-computable tests. | data-model §5, api-contract §4 | No floating point anywhere in scoring. |
+| DEC-006 (U2) | Allocation is deterministic greedy partial fulfilment. | Simple, explainable, testable. | data-model §4/§5, api-contract §6 | Not fair: the top request of a category can take all its stock; the per-run cap can be consumed by high scorers. Documented, not mitigated. |
+| DEC-007 (U8) | Exactly six categories: `FOOD`, `DRINKING_WATER`, `CLOTHING`, `BLANKETS_BEDDING`, `HEATING_SUPPLIES`, `HYGIENE_SANITATION`. | Bounded index fan-out and validation. | data-model §1, api-contract §3/§4, CLAUDE.md §8 | Names differ from the five loose examples in the earliest CLAUDE.md draft (blankets, coats, food, heaters, medicine); the approved list supersedes them (note: no medicine category exists now). Units and limits remain open. |
+| DEC-008 (U4, U5) | `shared/` holds Zod schemas and TypeScript types derived from them; Zod is the validation library. | One source for frontend and backend. | CLAUDE.md §5/§8, api-contract §4 | `shared/` has no AWS SDK or I/O. Test libraries (Vitest, fast-check, Playwright) remain PROPOSED. |
+| DEC-009 (U6, part) | Planning documents are committed before any worktree is unlocked. | Worktrees could not see the docs. | CLAUDE.md §5 | Done in commit `5bf59a8`; further doc commits require owner confirmation. |
+| DEC-010 (U-T2) | Install SAM CLI, cfn-lint and pinned DynamoDB Local. | Needed for local validation. | aws-architecture §1, testing-strategy §1 | Done (§6). Not installed: AWS CLI, checkov. |
+| DEC-011a (U2) | Scoring weights are integers that sum to 100. | Exactness. | data-model §5, api-contract §4, testing-strategy §4 | The factors and weight values are **not** approved (DEC-011). |
+| DEC-012 (U1) | Supply-request creation is coordinator-only. | Closes the open-write abuse path. | api-contract §1/§3, aws-architecture §3, testing-strategy §8a | Shelters cannot self-serve. |
+| DEC-013 | (merged into DEC-007; the category names are approved.) | | | |
+| DEC-014 (U5) | The backend developer owns `shared/` and the shared Zod schemas. | One owner for contract-bearing code. | CLAUDE.md §5 | Frontend changes to schemas go through the backend developer. |
+| DEC-015 (U1) | Donation creation is coordinator-only. | Prevents fictitious inventory. | api-contract §1/§3, data-model §4.6, testing-strategy §8a | Donors cannot self-serve; the coordinator enters donations. |
+| DEC-016 (U1) | One active token per volunteer; the coordinator controls revocation and replacement. | Token loss and compromise have a remedy; no self-service recovery. | data-model §1/§4.7, api-contract §1/§3, testing-strategy §8a | Replacement exposes the new token once to the coordinator. Endpoint shapes are DEC-019 (PROPOSED). |
+| DEC-017 (U6) | Four worktree responsibilities (`backend` → `backend/` and `shared/`; `frontend` → `frontend/`; `aws` → `infra/`; `testing` → `tests/`) and a sequential merge process (one branch into `main` at a time, after owner review). | Matches folder ownership and avoids concurrent merges. | CLAUDE.md §5 | The merge **order** and unlock timing are not approved (DEC-023). |
+| DEC-018 | `docs/architecture-review.md` is rewritten as the reconciled v3 review. | The old file was stale and its numbering collided with CLAUDE.md. | architecture-review.md | Done in the working tree; commit awaits owner confirmation. |
 
-## 3. Contradictions and inconsistencies (not silently reconciled)
+## 2. Unresolved and proposed decisions
 
-1. **`docs/architecture-review.md` is stale and its replacement is NOT approved.** It was not modified. Known inconsistencies: it predates data-model/api-contract v2 and v3 (its defects D1, D2, D4, D8 are already addressed there); it numbers U13–U20 differently from `CLAUDE.md` (its U13 is request keying, CLAUDE.md's U13 is cancellation); it states AWS and testing reports were not reconciled, which is no longer true; it recommends HMAC cursors and sparse inventory indexes, which v2 does not adopt; it presents the volunteer credential options as open, which DEC-002/003 now settle. Owner must decide: retire, rewrite or keep as history.
-2. **Category names**: DEC-007 fixes the count, but no document lists names (DEC-013).
-3. **`CLAUDE.md` §6** and testing-strategy §9 mention "tenants"; no tenants exist. Wording left unchanged.
-4. **testing-strategy §4/§9** still carries v1 wording (AL-13, CC-08 idempotency; one-audit-event counts; "volunteer A cannot progress B's task" via id only). §8a adds the v3 requirements but did not rewrite the old case lists.
-5. **api-contract** lists error codes no endpoint returns (`REQUEST_NOT_ALLOCATABLE`, `INSUFFICIENT_INVENTORY`).
-6. **Header names** for the volunteer token are proposed but already written into the contract and CORS list; if the owner rejects them they must change in api-contract §1/§2, aws-architecture §3, testing-strategy §8a.
-7. **aws-architecture §5** (earlier text) says the coordinator key is the only secret; volunteer token hashes are stored in DynamoDB, not SSM (clarified in §5).
-8. **Test vs infra DynamoDB Local**: tests use a random port, infra Compose uses a fixed container name; not unified.
+| ID | Question | Status | Notes / recommendation | Blocks |
+|---|---|---|---|---|
+| DEC-011 (U2) | Scoring factors; each integer weight value (summing to 100); normalization and rounding; caps; whether weather is a factor and how a missing weather value is treated; need ordering of the six categories; whether a wait factor exists | UNRESOLVED | The v2 draft's candidate (need 30, shortfall 20, occupancy 20, weather 20, wait 10; floor division; caps 200 occupants and 48 h) is **not approved** and was removed from the data model. Owner supplies or approves a formula. The `weatherSeverity` request field exists only as a proposal. | Scoring, allocation ranking, tests with concrete values |
+| DEC-019 | Token replace/revoke endpoints: `POST /v1/volunteers/{id}/token` (replace) and `DELETE /v1/volunteers/{id}/token` (revoke) | PROPOSED | Semantics are approved (DEC-016); only the shapes are proposed. | Those two routes |
+| DEC-020 | `skipped[].reason` vocabulary for allocation runs (`INSUFFICIENT_INVENTORY`, `REQUEST_NOT_ALLOCATABLE`) | PROPOSED | Replaces the two HTTP 409 codes no endpoint returned. | Run response schema |
+| DEC-021 (D4/U-T1) | Lambda runtime and local Node pin | UNRESOLVED | Machine has Node v26.15.0 (non-LTS). SAM CLI 1.175.0 lists nodejs24.x and nodejs26.x for `sam init`; that is not proof Lambda supports them. Verify before pinning (22 or 24 likely). | `.nvmrc`, template runtime |
+| DEC-022 | Authorization of `POST /donors` (currently public) | UNRESOLVED | Harmless to inventory now that donations are coordinator-only, but it is public PII intake. | Donor endpoint |
+| DEC-023 (U6, rest) | Merge order, when to unlock worktrees, whether `.claude/agents/` is committed | UNRESOLVED | The four worktree locks are held by live `claude --worktree …` processes (§5). | Unlocking |
+| U7, U9–U13 | Geography; release endpoint and expiry; allocation trigger; region/budget/account; CI; cancellation | As in CLAUDE.md §8 | Unchanged. | See CLAUDE.md |
+| D3 | Five grouped Lambda functions | UNRESOLVED | Needs backend agreement. | Handler layout |
+| Limits | String/quantity limits, units, 25-allocation cap, lot order and request tie-break keys | PROPOSED | | Validation schemas |
+| Data-model gaps | Donor-existence check in the donation transaction; depleted lots staying in `INVCAT#` (a compare-and-set lot update could remove index keys atomically); unused `ALLOCLOT#` index; PII copied by projection ALL; no shelter `occupants` update; `TASKVOL#` history after delivery; fate of a revoked volunteer's claimed tasks; no volunteer lookup endpoint; unfiltered list behaviour; multi-category inventory pagination; cursor mechanism (structural vs HMAC); `GET /tasks/{id}`; real-DynamoDB concurrency run | UNRESOLVED | Listed in data-model §9 and api-contract §9. | Varies |
 
-## 4. Security and allocation requirements: documentation check
+## 3. Security and allocation requirements: documentation check
 
-"Specified" = written in the planning documents. None is implemented or tested.
+"Specified" means written in the planning documents; none of it is implemented or tested.
 
 | Requirement | Where | Status |
 |---|---|---|
-| Coordinator-only sensitive operations | api-contract §1/§3 | Specified |
-| Individual volunteer tokens, hashed | data-model §1, api-contract §1 | Specified |
-| No public response exposes secrets or credential-equivalents | api-contract §1/§3/§4, data-model §6 | Specified |
-| Donation creation cannot create fictitious inventory | api-contract §1 | **UNRESOLVED (DEC-015)**: stated as a requirement, mechanism missing |
-| Claim cannot regress IN_TRANSIT/DELIVERED | data-model §4.1 (condition `status = OPEN` only) | Specified (fixes the earlier `OR claimedBy` flaw) |
-| Repeat claim is read-only idempotent | data-model §4.1, api-contract §6a | Specified |
-| Competing-claim conditional write and conflict handling | data-model §4.1 (CancellationReasons mapping, retry ≤3, 503) | Specified; `TransactionConflict` not provable on DynamoDB Local |
-| Distinct errors: 401 / 404 / 409 (403 for non-claimer) | api-contract §6a | Specified |
-| Allocation cannot oversell | data-model §4.4, §5 | Specified |
-| Deterministic ordering and tie-break | data-model §5, api-contract §6 | Specified |
-| Greedy fairness limits | data-model §5, api-contract §6 | Specified |
+| Coordinator-only: shelter registration, donation creation, request creation, allocation run, token replace/revoke, audit, dashboard, contact fields | api-contract §1/§3 | Specified |
+| Individual volunteer tokens, one active, SHA-256 hashed, shown once | data-model §1/§4.7, api-contract §1 | Specified |
+| Revoke/replace takes effect atomically, including against an in-flight claim | data-model §4.1 (ConditionCheck `tokenHash = :presentedHash`), §4.7 | Specified |
+| No response, log or audit payload exposes a token, hash or secret | api-contract §1/§4, data-model §6 | Specified |
+| Donation creation cannot create fictitious inventory | api-contract §1/§3 (coordinator-only) | Specified |
+| Claim cannot regress IN_TRANSIT/DELIVERED; repeat claim is a read-only 200 | data-model §4.1, api-contract §6a | Specified |
+| Competing claims: conditional write, per-item cancellation mapping, retry ≤3 then 503 | data-model §4.1 | Specified; `TransactionConflict` cannot be proven on DynamoDB Local |
+| Distinct 401 / 404 / 409 (403 for non-claimer) | api-contract §6a | Specified |
+| No oversell; deterministic order; fairness limits | data-model §4/§5, api-contract §6 | Specified; the ordering keys are PROPOSED |
+| Scoring formula | | **UNRESOLVED (DEC-011)** |
 
-## 5. Tooling record (DEC-010, evidence from commands run 2026-12-17)
+## 4. Contradictions and inconsistencies
 
-Environment: macOS 27.2.1 (build 26B131), arm64; Node v26.15.0 (non-LTS), npm 11.21.3; OpenJDK 21.0.11; Docker CLI 29.10.2, Docker Desktop engine running (aarch64); Homebrew 7.0.21; Python 3.13.7.
-Absent before: AWS CLI, SAM CLI, cfn-lint, pipx, any DynamoDB Local image.
-Installed: AWS SAM CLI **1.175.0** (`sam --version`), cfn-lint **1.63.0** (`cfn-lint --version`), image `amazon/dynamodb-local:3.3.2` digest `sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86` (chosen as the newest non-`latest` tag on Docker Hub). One smoke start of the container on 127.0.0.1:8765 responded over HTTP (bare GET 400), then it was stopped. No AWS credentials were requested or used; no AWS connection was made.
+Resolved in the working tree in freeze step 2 (pending commit): the stale `architecture-review.md` (rewritten); "tenants" wording in CLAUDE.md §6 and testing-strategy; v1 testing terminology (Idempotency-Key cases, one-audit-event-per-mutation counts, bare volunteer-id authorization); unused HTTP error codes (`REQUEST_NOT_ALLOCATABLE`, `INSUFFICIENT_INVENTORY` moved to `skipped[].reason`, DEC-020); category names; request/donation authorization wording.
+
+Still open:
+1. The scoring components named in older text (need, shortfall, occupancy, weather, wait) survive only in this register's DEC-011 note and in historical lists in testing-strategy §9; none is binding.
+2. testing-strategy §9 keeps the original v1 contradiction and gap lists as history; they are marked as superseded by the v4 documents.
+3. aws-architecture §10 describes v1 design issues and uses the older "proposal" wording for request creation; the approved state is in api-contract.
+4. Tests (random-port DynamoDB Local) and infra (fixed Compose container) use different DynamoDB Local setups; unification is open.
+5. The `weatherSeverity` field, its 0–10 range and the API limit line were removed or marked unresolved; any code that assumed them must wait for DEC-011.
+
+## 5. Repository and worktree state (inspected 2026-12-17)
+
+`main` = `5bf59a87956af625c93fc88b8e2a1a785df2686e` (one commit ahead of `origin/main` = `dbedc25…`; not pushed). Each of `worktree-aws`, `worktree-backend`, `worktree-frontend`, `worktree-testing` is at `dbedc25…`, clean, zero commits ahead of `main`, one behind, an ancestor of `main`, and **locked with the reason "claude session <name> (pid …)"**; the four recorded processes (`claude --worktree aws|backend|frontend|testing`) were running when checked.
+
+## 6. Tooling record (DEC-010)
+
+macOS 27.2.1 arm64; Node v26.15.0; npm 11.21.3; OpenJDK 21.0.11; Docker 29.10.2 (engine running); Homebrew 7.0.21; Python 3.13.7. Installed: AWS SAM CLI **1.175.0**, cfn-lint **1.63.0**, image `amazon/dynamodb-local:3.3.2` digest `sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86`. Homebrew also installed `python@3.15` as a dependency. One smoke start of the container answered HTTP locally, then was stopped. No AWS access was made. No application tests exist or were run.
