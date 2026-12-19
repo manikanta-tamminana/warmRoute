@@ -101,3 +101,12 @@ Error codes and success codes specified; open-write abuse path closed by making 
 **v3:** coordinator secret and per-volunteer hashed tokens with a separate public id; claim semantics tightened (`status = OPEN` only, read-only repeat, distinct 401/404/409); integer scores; donation authorization flagged.
 **v4 (freeze step 2):** six categories named (DEC-007); donation and request creation coordinator-only (DEC-015, DEC-012); header names approved (DEC-002); one active token per volunteer with coordinator replace/revoke (DEC-016; endpoint shapes proposed, DEC-019); `REQUEST_NOT_ALLOCATABLE` and `INSUFFICIENT_INVENTORY` moved from HTTP codes to `skipped[].reason` (proposed, DEC-020); the scoring factors, their names in `scoreBreakdown`, and the `weatherSeverity` input are UNRESOLVED (DEC-011).
 Still open and not decided here: unfiltered list behaviour, multi-category inventory pagination, `GET /tasks/{id}`, a volunteer lookup for coordinators, donor registration auth (DEC-022).
+
+## 10. As implemented (2026-12-19; differences from the v4 draft above)
+- Request creation body is `{category, quantity, severity: LOW|MEDIUM|HIGH|CRITICAL, note?}` (the `weatherSeverity` idea is dropped; DEC-024). Request responses add `severity`, `remaining` and a live `urgency {score, breakdown[], scoringConfigVersion}` (null when scoring inputs are invalid or the request is not active).
+- Score breakdown components: `SEVERITY`, `SHORTFALL`, `OCCUPANCY`, `WAITING`; `contribution = value × weight`; `score = floor(Σcontribution / 100)`.
+- `POST /donors`, `GET /donors`, `GET /volunteers`, `GET /allocations/runs`, `GET /audit`, `GET /dashboard`: coordinator-only. New: `PATCH /shelters/{id}` (🔒), `GET /tasks/{id}`, `GET /inventory/summary`.
+- `POST /allocations/run` returns `{runId|null, dryRun, ranAt, allocations[], requests[] (per-request outcome, reason), skipped[], truncated, totals}`; `skipped[].reason` ∈ `INSUFFICIENT_INVENTORY, REQUEST_NOT_ALLOCATABLE, INVALID_SCORING_INPUT, RUN_CAP_REACHED, CONFLICT`.
+- Tasks carry `inTransitAt` in addition to `claimedAt`/`deliveredAt`. Volunteer views expose `hasActiveToken`.
+- Token replace = `POST /volunteers/{id}/token` (200 `{volunteerId, token}`), revoke = `DELETE` (204, idempotent) (DEC-019 shapes implemented as proposed).
+- Task status endpoint body `{status: IN_TRANSIT|DELIVERED}`; repeating a status or skipping one returns `409 INVALID_STATE_TRANSITION`; non-owner `403`.

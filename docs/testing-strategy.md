@@ -95,3 +95,7 @@ Report format: header (versions, DynamoDB Local digest, seed, iterations, comman
 | U-T8 | Audit per endpoint vs per entity touched | Per entity touched, shared `correlationId`, contract reworded |
 | U-T9 | Fail closed if coordinator key unset | Yes, with startup check |
 | U-T10 | Mutation testing (Stryker) | Optional on scoring and transition modules only |
+
+
+## 11. Executed results (2026-12-19) — only what was actually run
+Command: `npx vitest run --root tests` against DynamoDB Local 3.3.2 → 7 files, 54 tests, all passed (unit: scoring 15, schemas 7; integration: allocation/inventory/shelters 11, tasks 3, concurrency 5, security 12, e2e 1). One real bug found by these tests and fixed: shelter PATCH used the DynamoDB reserved word `capacity` in a condition. Not done: Playwright browser e2e, mutation testing, fast-check property tests, performance tests, real-AWS concurrency. Manual (not automated): 3 parallel claims through `sam local start-api` → 200/409/409.

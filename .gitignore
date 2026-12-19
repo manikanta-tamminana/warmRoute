@@ -18,3 +18,7 @@ infra/local/env.json
 
 # OS / editor
 .DS_Store
+
+# Local demo credentials
+.local/
+.bundle/

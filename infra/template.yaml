@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: WarmRoute - winter relief coordination API (HTTP API + 5 grouped Lambda functions + single DynamoDB table). NOT DEPLOYED; validated locally only.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedPattern: '^[a-z][a-z0-9-]{1,15}$'
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Exact frontend origin allowed by CORS (never *).
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+  CoordinatorKeyParamName:
+    Type: String
+    Default: /warmroute/dev/coordinator-key
+    Description: SSM SecureString holding the coordinator secret (created manually; not by this template).
+  DynamoDbEndpoint:
+    Type: String
+    Default: ''
+    Description: Empty on AWS. Set only for local development against DynamoDB Local.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    Timeout: 10
+    MemorySize: 256
+    LoggingConfig:
+      LogFormat: JSON
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        CORS_ORIGIN: !Ref AllowedOrigin
+        DYNAMODB_ENDPOINT: !Ref DynamoDbEndpoint
+        COORDINATOR_KEY: ''   # local only (sam local --env-vars); on AWS the key is read from SSM
+        COORDINATOR_KEY_PARAM: !Ref CoordinatorKeyParamName
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete   # dev stack; use Retain for production
+    Properties:
+      TableName: !Sub 'WarmRoute-${Stage}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+        - { AttributeName: GSI1PK, AttributeType: S }
+        - { AttributeName: GSI1SK, AttributeType: S }
+        - { AttributeName: GSI2PK, AttributeType: S }
+        - { AttributeName: GSI2SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - { AttributeName: GSI1PK, KeyType: HASH }
+            - { AttributeName: GSI1SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: GSI2
+          KeySchema:
+            - { AttributeName: GSI2PK, KeyType: HASH }
+            - { AttributeName: GSI2SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      SSESpecification:
+        SSEEnabled: true
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowHeaders: [Content-Type, X-Coordinator-Key, X-Volunteer-Id, X-Volunteer-Token]
+        AllowMethods: [GET, POST, PATCH, DELETE, OPTIONS]
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+
+  ReadFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .bundle/read/
+      Handler: read.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: [!GetAtt Table.Arn, !Sub '${Table.Arn}/index/*']
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CoordinatorKeyParamName}'
+      Events:
+        Health: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/health } }
+        Inventory: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/inventory } }
+        InventorySummary: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/inventory/summary } }
+        Shelters: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/shelters } }
+        Shelter: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/shelters/{id}' } }
+        Requests: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/requests } }
+        Request: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/requests/{id}' } }
+        RequestAllocations: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/requests/{id}/allocations' } }
+        Tasks: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/tasks } }
+        Task: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/tasks/{id}' } }
+
+  IntakeFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .bundle/intake/
+      Handler: intake.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+              Resource: [!GetAtt Table.Arn, !Sub '${Table.Arn}/index/*']
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CoordinatorKeyParamName}'
+      Events:
+        Donors: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/donors } }
+        Donations: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/donations } }
+        Volunteers: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/volunteers } }
+        TokenReplace: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/volunteers/{id}/token' } }
+        TokenRevoke: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: DELETE, Path: '/v1/volunteers/{id}/token' } }
+        ShelterCreate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/shelters } }
+        ShelterUpdate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PATCH, Path: '/v1/shelters/{id}' } }
+        RequestCreate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/shelters/{id}/requests' } }
+
+  AllocationFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .bundle/allocation/
+      Handler: allocation.handler
+      Timeout: 29
+      MemorySize: 512
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+              Resource: [!GetAtt Table.Arn, !Sub '${Table.Arn}/index/*']
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CoordinatorKeyParamName}'
+      Events:
+        Run: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/allocations/run } }
+
+  TasksFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .bundle/tasks/
+      Handler: tasks.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+              Resource: [!GetAtt Table.Arn]
+      Environment:
+        Variables:
+          COORDINATOR_KEY_PARAM: ''   # volunteer-only function: never needs the coordinator secret
+      Events:
+        Claim: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/tasks/{id}/claim' } }
+        Release: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/tasks/{id}/release' } }
+        Status: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/tasks/{id}/status' } }
+
+  AdminFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .bundle/admin/
+      Handler: admin.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: [!GetAtt Table.Arn, !Sub '${Table.Arn}/index/*']
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CoordinatorKeyParamName}'
+      Events:
+        Audit: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/audit } }
+        Dashboard: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/dashboard } }
+        Runs: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/allocations/runs } }
+        DonorsList: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/donors } }
+        VolunteersList: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /v1/volunteers } }
+
+  ReadLogs: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub '/aws/lambda/${ReadFn}', RetentionInDays: !Ref LogRetentionDays } }
+  IntakeLogs: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub '/aws/lambda/${IntakeFn}', RetentionInDays: !Ref LogRetentionDays } }
+  AllocationLogs: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub '/aws/lambda/${AllocationFn}', RetentionInDays: !Ref LogRetentionDays } }
+  TasksLogs: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub '/aws/lambda/${TasksFn}', RetentionInDays: !Ref LogRetentionDays } }
+  AdminLogs: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub '/aws/lambda/${AdminFn}', RetentionInDays: !Ref LogRetentionDays } }
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API base URL
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  TableName:
+    Value: !Ref Table

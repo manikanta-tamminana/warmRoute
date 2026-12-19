@@ -77,7 +77,15 @@ Git layout: `main` plus four worktrees under `.claude/worktrees/`, each with one
 - Explain the "why" for each architectural choice in `docs/decisions.md`; the owner must be able to defend it.
 
 ## 7. Commands
-To be filled in once scaffolding is approved and created. Do not invent commands.
+All run from the repo root (Node 22 LTS, see `.nvmrc`; `cp .env.example .env` first and set `COORDINATOR_KEY`):
+- `npm install` — install all workspaces
+- `npm run db:up` / `npm run db:down` — start/stop DynamoDB Local (Docker, port 8000)
+- `npm run reset` — recreate the local table and load SEED DATA (`npm run seed` adds without dropping)
+- `npm run dev:backend` (API on :3000) and `npm run dev:frontend` (UI on :5173)
+- `npm test` — unit + integration + concurrency + security tests (needs DynamoDB Local); `npm run test:unit` needs no database
+- `npm run typecheck`, `npm run lint`
+- `bash infra/scripts/sam-local.sh` — build bundles and serve the API through SAM CLI Lambda containers
+- `cd infra && sam validate --lint -t template.yaml && cfn-lint template.yaml`
 
 ## 8. Unresolved decisions (do not silently decide)
 Consolidated from CLAUDE.md, the AWS plan and the testing plan. Recommendations are in the referenced documents.
