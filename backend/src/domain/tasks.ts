@@ -217,3 +217,35 @@ export async function advanceTask(
   }
   throw unavailable();
 }
+
+/**
+ * Recovery path (coordinator): return a CLAIMED or IN_TRANSIT task to OPEN, e.g. when its volunteer
+ * is unreachable or their token was revoked (DEC-029). Guarded by the current status.
+ */
+export async function unassignTask(ctx: Ctx, taskId: string, correlationId: string): Promise<DeliveryTask> {
+  const task = await getTaskItem(ctx, taskId);
+  const previous = task.claimedBy as string | null;
+  try {
+    await ctx.doc.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Update: {
+              TableName: TABLE(ctx),
+              Key: key.task(taskId),
+              UpdateExpression: 'SET #st = :open, claimedBy = :null, claimedAt = :null, inTransitAt = :null, GSI1PK = :g1 REMOVE GSI2PK, GSI2SK',
+              ConditionExpression: '(#st = :claimed OR #st = :transit) AND claimedBy = :prev',
+              ExpressionAttributeNames: { '#st': 'status' },
+              ExpressionAttributeValues: { ':open': 'OPEN', ':claimed': 'CLAIMED', ':transit': 'IN_TRANSIT', ':null': null, ':prev': previous, ':g1': gsi.taskStatus('OPEN') },
+            },
+          },
+          auditPut(ctx, { entityType: 'TASK', entityId: taskId, action: 'TASK_UNASSIGNED', actor: 'coordinator', summary: `Coordinator returned task to OPEN (was held by volunteer:${previous ?? 'none'})`, correlationId }),
+        ],
+      }),
+    );
+  } catch (err) {
+    if (cancellation(err)) throw conflict('INVALID_STATE_TRANSITION', 'Only a CLAIMED or IN_TRANSIT task can be unassigned');
+    throw err;
+  }
+  return toTask(await getTaskItem(ctx, taskId));
+}

@@ -1,4 +1,4 @@
-import { TASK_STATUSES, type Dashboard, type TaskStatus } from '@warmroute/shared';
+import { TASK_STATUSES, type Dashboard, type TaskStatus, type VolunteerActivity } from '@warmroute/shared';
 import type { Ctx } from '../context.js';
 import { gsi } from '../keys.js';
 import { queryAll } from '../util.js';
@@ -10,9 +10,10 @@ import { getShelterItem } from './shelters.js';
 /** Aggregates computed from stored data on each call (bounded to 500 items per query; no counters). */
 export async function buildDashboard(ctx: Ctx): Promise<Dashboard> {
   const now = ctx.now();
-  const [inv, shelters, open, partial, allocated, fulfilled, recent, ...taskLists] = await Promise.all([
+  const [inv, shelters, volunteerList, open, partial, allocated, fulfilled, recent, ...taskLists] = await Promise.all([
     inventorySummary(ctx),
     queryAll(ctx, { index: 'GSI1', pk: gsi.shelters }),
+    queryAll(ctx, { index: 'GSI1', pk: gsi.volunteers }),
     queryAll(ctx, { index: 'GSI1', pk: gsi.reqStatus('OPEN') }),
     queryAll(ctx, { index: 'GSI1', pk: gsi.reqStatus('PARTIALLY_ALLOCATED') }),
     queryAll(ctx, { index: 'GSI1', pk: gsi.reqStatus('ALLOCATED') }),
@@ -26,6 +27,25 @@ export async function buildDashboard(ctx: Ctx): Promise<Dashboard> {
   const allRequests = [...open.items, ...partial.items, ...allocated.items, ...fulfilled.items];
   const allocatedUnits = allRequests.reduce((s, r) => s + (r.quantityAllocated as number), 0);
 
+  // Volunteer activity derived from tasks that have an owner (GSI1 status partitions already loaded).
+  const activity = new Map<string, VolunteerActivity>();
+  for (const v of volunteerList.items) {
+    const volunteerId = v.volunteerId as string;
+    activity.set(volunteerId, { volunteerId, name: v.name as string, claimed: 0, inTransit: 0, delivered: 0 });
+  }
+  const bump = (status: TaskStatus, field: 'claimed' | 'inTransit' | 'delivered') => {
+    for (const t of taskLists[TASK_STATUSES.indexOf(status)]!.items) {
+      const a = activity.get(t.claimedBy as string);
+      if (a) a[field] += 1;
+    }
+  };
+  bump('CLAIMED', 'claimed');
+  bump('IN_TRANSIT', 'inTransit');
+  bump('DELIVERED', 'delivered');
+  const volunteerActivity = [...activity.values()]
+    .filter((a) => a.claimed + a.inTransit + a.delivered > 0)
+    .sort((a, b) => b.delivered - a.delivered || b.inTransit + b.claimed - (a.inTransit + a.claimed));
+
   const shelterCache = new Map<string, Record<string, unknown> | undefined>();
   const active = [...open.items, ...partial.items].map(toRequest);
   const ranked = [];
@@ -38,7 +58,7 @@ export async function buildDashboard(ctx: Ctx): Promise<Dashboard> {
   return {
     generatedAt: now.toISOString(),
     truncated:
-      inv.truncated || shelters.truncated || open.truncated || partial.truncated || allocated.truncated || fulfilled.truncated ||
+      inv.truncated || shelters.truncated || volunteerList.truncated || open.truncated || partial.truncated || allocated.truncated || fulfilled.truncated ||
       taskLists.some((l) => l.truncated),
     donatedUnits: inv.rows.reduce((s, r) => s + r.quantityTotal, 0),
     donationLots: inv.rows.reduce((s, r) => s + r.lots, 0),
@@ -50,6 +70,12 @@ export async function buildDashboard(ctx: Ctx): Promise<Dashboard> {
     tasks,
     activeDeliveries: tasks.OPEN + tasks.CLAIMED + tasks.IN_TRANSIT,
     completedDeliveries: tasks.DELIVERED,
+    volunteers: {
+      registered: volunteerList.items.length,
+      withActiveToken: volunteerList.items.filter((v) => typeof v.tokenHash === 'string').length,
+      activeNow: volunteerActivity.filter((a) => a.claimed + a.inTransit > 0).length,
+    },
+    volunteerActivity,
     inventory: inv.rows,
     topRequests: ranked.slice(0, 5),
     recentActivity: recent,

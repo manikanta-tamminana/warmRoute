@@ -260,7 +260,16 @@ export interface InventorySummaryRow {
   category: Category;
   quantityTotal: number;
   quantityAvailable: number;
+  /** quantityTotal - quantityAvailable: reserved by allocations (including already delivered units). */
+  quantityAllocated: number;
   lots: number;
+}
+export interface VolunteerActivity {
+  volunteerId: string;
+  name: string;
+  claimed: number;
+  inTransit: number;
+  delivered: number;
 }
 export interface Dashboard {
   generatedAt: string;
@@ -275,6 +284,8 @@ export interface Dashboard {
   tasks: Record<TaskStatus, number>;
   activeDeliveries: number;
   completedDeliveries: number;
+  volunteers: { registered: number; withActiveToken: number; activeNow: number };
+  volunteerActivity: VolunteerActivity[];
   inventory: InventorySummaryRow[];
   topRequests: SupplyRequest[];
   recentActivity: AuditEvent[];

@@ -99,3 +99,5 @@ Report format: header (versions, DynamoDB Local digest, seed, iterations, comman
 
 ## 11. Executed results (2026-12-19) — only what was actually run
 Command: `npx vitest run --root tests` against DynamoDB Local 3.3.2 → 7 files, 54 tests, all passed (unit: scoring 15, schemas 7; integration: allocation/inventory/shelters 11, tasks 3, concurrency 5, security 12, e2e 1). One real bug found by these tests and fixed: shelter PATCH used the DynamoDB reserved word `capacity` in a condition. Not done: Playwright browser e2e, mutation testing, fast-check property tests, performance tests, real-AWS concurrency. Manual (not automated): 3 parallel claims through `sam local start-api` → 200/409/409.
+
+Update (completion pass): suite now 8 files / 59 tests (added management.test.ts: request cancellation, coordinator unassign, dashboard volunteer activity and allocated stock). A manual scripted browser check (headless Chrome) covered every page and the UI workflow including a 3-browser claim race; see PROJECT_STATE.md. The formal browser/e2e, accessibility, mobile and real-AWS tests are reserved for the dedicated testing phase.

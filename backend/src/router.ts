@@ -15,9 +15,9 @@ import { listRuns, runAllocation } from './domain/allocation.js';
 import { entityAudit, recentAudit } from './domain/audit.js';
 import { buildDashboard } from './domain/dashboard.js';
 import { createDonation, createDonor, inventorySummary, listDonors, listInventory } from './domain/inventory.js';
-import { createRequest, getRequest, listRequestAllocations, listRequests } from './domain/requests.js';
+import { cancelRequest, createRequest, getRequest, listRequestAllocations, listRequests } from './domain/requests.js';
 import { createShelter, getShelter, listShelters, updateShelter } from './domain/shelters.js';
-import { advanceTask, claimTask, getTask, listTasks, releaseTask } from './domain/tasks.js';
+import { advanceTask, claimTask, getTask, listTasks, releaseTask, unassignTask } from './domain/tasks.js';
 import { createVolunteer, listVolunteers, replaceToken, revokeToken } from './domain/volunteers.js';
 import { ApiError, badRequest, notFound, unavailable } from './errors.js';
 import { assertUlid } from './keys.js';
@@ -148,6 +148,11 @@ const routes: Route[] = [
       return ok(await listRequests(ctx, { ...(q.status ? { status: q.status } : {}), ...(q.shelterId ? { shelterId: assertUlid(q.shelterId, 'shelterId') } : {}), limit: q.limit, ...(q.cursor ? { cursor: q.cursor } : {}) }));
   } },
   { method: 'GET', pattern: /^\/v1\/requests\/([^/]+)$/, group: 'read', run: async (ctx, _req, m) => ok(await getRequest(ctx, assertUlid(m[1]!))) },
+  { method: 'POST', pattern: /^\/v1\/requests\/([^/]+)\/cancel$/, group: 'intake', run: async (ctx, req, m, cid) => {
+      requireCoordinator(ctx, req.headers);
+      emptyBody(req);
+      return ok(await cancelRequest(ctx, assertUlid(m[1]!), cid));
+  } },
   { method: 'GET', pattern: /^\/v1\/requests\/([^/]+)\/allocations$/, group: 'read', run: async (ctx, req, m) => {
       const q = parseQuery(listQuery, req);
       return ok(await listRequestAllocations(ctx, assertUlid(m[1]!), q.limit, q.cursor));
@@ -189,6 +194,12 @@ const routes: Route[] = [
       const caller = await authenticateVolunteer(ctx, req.headers);
       const body = parseBody(TaskStatusUpdateSchema, req);
       return ok(await advanceTask(ctx, id, body.status, caller, cid));
+  } },
+
+  { method: 'POST', pattern: /^\/v1\/tasks\/([^/]+)\/unassign$/, group: 'intake', run: async (ctx, req, m, cid) => {
+      requireCoordinator(ctx, req.headers);
+      emptyBody(req);
+      return ok(await unassignTask(ctx, assertUlid(m[1]!), cid));
   } },
 
   // ----- audit & dashboard -----

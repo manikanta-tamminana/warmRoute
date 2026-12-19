@@ -1,13 +1,13 @@
 # WarmRoute — Winter Relief Coordination and Delivery Platform
 Winter Hacks 2026 project. Connects donors, shelters, coordinators and volunteers.
 
-**Status:** locally functional; 54 automated tests pass on DynamoDB Local; **not deployed to AWS**. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
+**Status:** locally functional; 59 automated tests pass on DynamoDB Local; a scripted browser check of the UI workflow was run; **not deployed to AWS**; the full test phase is still pending. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
 
 ## Problem and solution
 Relief is fragmented: stock is double-promised and deliveries are duplicated or missed. WarmRoute records donations as inventory, lets coordinators register shelters and requests, allocates scarce stock by an explainable integer urgency score (partial fulfilment allowed, never oversold), generates delivery tasks, and lets volunteers claim them — exactly one volunteer wins a contested claim (DynamoDB conditional transaction).
 
 ## Features
-Coordinator: donations/inventory by category (six fixed categories), shelters with capacity/occupancy, requests with severity, urgency breakdown, allocation preview/run/history, volunteer token revoke/replace, dashboard, audit trail. Volunteers: claim, in-transit, deliver, release, history. Public: inventory, shelters (no contacts), requests, delivery tracking.
+Coordinator: donations/inventory by category (total/available/allocated), request cancel, unassign stuck deliveries, volunteer-activity dashboard; (six fixed categories), shelters with capacity/occupancy, requests with severity, urgency breakdown, allocation preview/run/history, volunteer token revoke/replace, dashboard, audit trail. Volunteers: claim, in-transit, deliver, release, history. Public: inventory, shelters (no contacts), requests, delivery tracking.
 
 ## Urgency formula (engineering default, not owner-approved — DEC-024)
 `score = floor((30·severity + 25·shortfall + 25·occupancy + 20·waiting)/100)`; severity LOW/MEDIUM/HIGH/CRITICAL = 25/50/75/100; shortfall, occupancy and waiting (capped 48 h) are integer percentages. Greedy allocation can starve low scorers (documented trade-off).
@@ -26,7 +26,7 @@ npm run dev:backend                     # :3000
 npm run dev:frontend                    # :5173
 npm test                                # unit + integration (DynamoDB Local required)
 ```
-Details: [docs/setup-guide.md](docs/setup-guide.md). Demo: [docs/demo-script.md](docs/demo-script.md).
+Details: [setup](docs/setup-guide.md), [troubleshooting](docs/troubleshooting.md), [security](docs/security.md). Demo: [docs/demo-script.md](docs/demo-script.md).
 
 ## AWS integration (accurate)
 SAM template defines HTTP API, five Lambda functions (least-privilege IAM per function), DynamoDB table, SSM-held coordinator secret and log groups. Validated (`sam validate --lint`, `cfn-lint`), built (`sam build`) and served locally (`sam local start-api` with Docker Lambda containers + DynamoDB Local). No cloud deployment has been made.

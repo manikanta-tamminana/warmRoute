@@ -32,7 +32,7 @@ export default function InventoryPage() {
         {rows.map((r) => (
           <div key={r.category} className="card">
             <p className="font-semibold">{catLabel(r.category)}</p>
-            <p className="my-1 text-sm">{r.quantityAvailable} available of {r.quantityTotal} total ({r.lots} lots)</p>
+            <p className="my-1 text-sm">{r.quantityAvailable} available | {r.quantityAllocated} allocated | {r.quantityTotal} donated ({r.lots} lots)</p>
             <Progress value={r.quantityAvailable} max={r.quantityTotal} label={`${catLabel(r.category)} available`} />
           </div>
         ))}

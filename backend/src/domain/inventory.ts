@@ -193,6 +193,7 @@ export async function inventorySummary(ctx: Ctx): Promise<{ rows: InventorySumma
         category,
         quantityTotal: lots.reduce((s, l) => s + l.quantityTotal, 0),
         quantityAvailable: lots.reduce((s, l) => s + l.quantityAvailable, 0),
+        quantityAllocated: lots.reduce((s, l) => s + (l.quantityTotal - l.quantityAvailable), 0),
         lots: lots.length,
       } satisfies InventorySummaryRow;
     }),

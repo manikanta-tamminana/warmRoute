@@ -132,6 +132,8 @@ Resources:
         TokenRevoke: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: DELETE, Path: '/v1/volunteers/{id}/token' } }
         ShelterCreate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /v1/shelters } }
         ShelterUpdate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PATCH, Path: '/v1/shelters/{id}' } }
+        RequestCancel: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/requests/{id}/cancel' } }
+        TaskUnassign: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/tasks/{id}/unassign' } }
         RequestCreate: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/shelters/{id}/requests' } }
 
   AllocationFn:

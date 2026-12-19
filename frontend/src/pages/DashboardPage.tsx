@@ -69,7 +69,7 @@ function DashboardView() {
                     <li key={r.category}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>{catLabel(r.category)}</span>
-                        <span>{r.quantityAvailable} / {r.quantityTotal} available</span>
+                        <span>{r.quantityAvailable} available, {r.quantityAllocated} allocated, {r.quantityTotal} donated</span>
                       </div>
                       <Progress value={r.quantityAvailable} max={r.quantityTotal} label={`${catLabel(r.category)} available`} />
                     </li>
@@ -104,6 +104,25 @@ function DashboardView() {
                   </li>
                 ))}
               </ul>
+            )}
+          </section>
+
+          <section className="card" aria-labelledby="h-vol">
+            <h2 id="h-vol" className="mb-1 font-semibold">Volunteer activity</h2>
+            <p className="mb-3 text-sm text-slate-700">
+              {d.data.volunteers.registered} registered, {d.data.volunteers.withActiveToken} with an active token, {d.data.volunteers.activeNow} with a delivery in progress.
+            </p>
+            {d.data.volunteerActivity.length === 0 ? (
+              <p className="text-sm text-slate-700">No volunteer has claimed a delivery yet.</p>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead><tr className="text-slate-600"><th className="py-1">Volunteer</th><th>Claimed</th><th>In transit</th><th>Delivered</th></tr></thead>
+                <tbody>
+                  {d.data.volunteerActivity.map((v) => (
+                    <tr key={v.volunteerId} className="border-t border-ice-200"><td className="py-1 font-medium">{v.name}</td><td>{v.claimed}</td><td>{v.inTransit}</td><td>{v.delivered}</td></tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
 

@@ -110,3 +110,6 @@ Still open and not decided here: unfiltered list behaviour, multi-category inven
 - Tasks carry `inTransitAt` in addition to `claimedAt`/`deliveredAt`. Volunteer views expose `hasActiveToken`.
 - Token replace = `POST /volunteers/{id}/token` (200 `{volunteerId, token}`), revoke = `DELETE` (204, idempotent) (DEC-019 shapes implemented as proposed).
 - Task status endpoint body `{status: IN_TRANSIT|DELIVERED}`; repeating a status or skipping one returns `409 INVALID_STATE_TRANSITION`; non-owner `403`.
+- **Added in the completion pass:** `POST /requests/{id}/cancel` (🔒; only an OPEN request with `quantityAllocated = 0`, else `409 INVALID_STATE_TRANSITION`; resolves part of U13) and `POST /tasks/{id}/unassign` (🔒; CLAIMED or IN_TRANSIT → OPEN, audit `TASK_UNASSIGNED`; recovery path for DEC-029).
+- `GET /inventory/summary` rows and dashboard `inventory[]` now include `quantityAllocated` (= total − available). `GET /dashboard` adds `volunteers {registered, withActiveToken, activeNow}` and `volunteerActivity[] {volunteerId, name, claimed, inTransit, delivered}`.
+- Failed/invalid operations (409/403/401) write **no** audit event by design (I6); only committed state changes are audited.

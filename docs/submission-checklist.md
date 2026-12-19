@@ -13,11 +13,11 @@
 - **AI-use disclosure:** the code and docs were produced with Claude Code (AI assistant) under the owner's direction; disclose per event rules if required.
 
 ## Checklist
-- [x] Code runs locally; 54 automated tests pass (executed)
+- [x] Code runs locally; 59 automated tests pass (executed); scripted browser check done (not a full test phase)
 - [x] README, setup guide, architecture, API contract, data model, decisions, testing strategy
 - [x] Demo script and shot list
 - [ ] Demo video recorded (< 3 min) — owner action
 - [ ] Public repository / push (`origin` has only the first commit; branch `feature/mvp-implementation` not pushed) — owner action
 - [ ] Confirm event rules, deadline, required form fields, eligibility declarations — owner action
-- [ ] Screenshots (none captured; UI not run in a browser in this session)
+- [ ] Screenshots for the submission (scratch screenshots exist from the browser check but are not committed; capture fresh ones)
 - [ ] Optional: real AWS deployment (needs approval, account, budget)

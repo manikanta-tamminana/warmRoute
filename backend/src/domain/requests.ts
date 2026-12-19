@@ -1,7 +1,7 @@
 import { GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { Allocation, RequestCreate, RequestStatus, SupplyRequest } from '@warmroute/shared';
 import type { Ctx } from '../context.js';
-import { notFound } from '../errors.js';
+import { conflict, notFound } from '../errors.js';
 import { gsi, key, strip } from '../keys.js';
 import { scoreRequest, ScoringInputError } from '../scoring.js';
 import { iso, newId, queryPage } from '../util.js';
@@ -137,4 +137,36 @@ export async function listRequestAllocations(ctx: Ctx, requestId: string, limit:
     kind: 'req-alloc', pk: `REQ#${requestId}`, skPrefix: 'ALLOC#', limit, ...(cursor ? { cursor } : {}),
   });
   return { items: page.items.map((i) => strip<Allocation>(i)), nextCursor: page.nextCursor };
+}
+
+/**
+ * Coordinator cancels a request that has received nothing yet. A request with allocated stock
+ * cannot be cancelled in v1 (that would require returning inventory); the condition enforces it.
+ */
+export async function cancelRequest(ctx: Ctx, requestId: string, correlationId: string): Promise<SupplyRequest> {
+  await getRequestItem(ctx, requestId); // 404 when unknown
+  try {
+    await ctx.doc.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Update: {
+              TableName: TABLE(ctx),
+              Key: key.request(requestId),
+              UpdateExpression: 'SET #st = :c, GSI1PK = :g',
+              ConditionExpression: '#st = :open AND quantityAllocated = :zero',
+              ExpressionAttributeNames: { '#st': 'status' },
+              ExpressionAttributeValues: { ':c': 'CANCELLED', ':open': 'OPEN', ':zero': 0, ':g': gsi.reqStatus('CANCELLED') },
+            },
+          },
+          auditPut(ctx, { entityType: 'REQUEST', entityId: requestId, action: 'REQUEST_CANCELLED', actor: 'coordinator', summary: 'Request cancelled before any allocation', correlationId }),
+        ],
+      }),
+    );
+  } catch (err) {
+    if (err instanceof Error && err.name === 'TransactionCanceledException')
+      throw conflict('INVALID_STATE_TRANSITION', 'Only an OPEN request with nothing allocated can be cancelled');
+    throw err;
+  }
+  return getRequest(ctx, requestId);
 }

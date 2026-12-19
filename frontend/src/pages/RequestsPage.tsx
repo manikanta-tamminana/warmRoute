@@ -35,8 +35,39 @@ export default function RequestsPage() {
       {reqs.loading && !reqs.data && <Skeleton />}
       {reqs.error != null && <ErrorState error={reqs.error} onRetry={reqs.reload} />}
       {reqs.data?.length === 0 && <Empty>No requests found.</Empty>}
-      <ul className="space-y-3">{sorted.map((r) => <RequestCard key={r.requestId} r={r} shelterName={shelters.name(r.shelterId)} />)}</ul>
+      <ul className="space-y-3">
+        {sorted.map((r) => (
+          <RequestCard key={r.requestId} r={r} shelterName={shelters.name(r.shelterId)}
+            actions={coordinator && r.status === 'OPEN' && r.quantityAllocated === 0 ? <CancelButton requestId={r.requestId} onDone={reqs.reload} /> : undefined} />
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function CancelButton({ requestId, onDone }: { requestId: string; onDone: () => void }) {
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function cancel() {
+    setBusy(true);
+    try {
+      await post(`/v1/requests/${requestId}/cancel`);
+      toast('success', 'Request cancelled');
+      onDone();
+    } catch (x) {
+      toast('error', errorText(x));
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+  if (!confirming) return <button className="btn-secondary" onClick={() => setConfirming(true)}>Cancel request</button>;
+  return (
+    <>
+      <button className="btn-danger" disabled={busy} onClick={cancel}>Yes, cancel</button>
+      <button className="btn-secondary" onClick={() => setConfirming(false)}>Keep</button>
+    </>
   );
 }
 

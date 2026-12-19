@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import type { SupplyRequest } from '@warmroute/shared';
 import { ScoreBreakdown } from './ScoreBreakdown';
 import { catLabel, Progress, SeverityBadge, StatusBadge } from './ui';
 
-export function RequestCard({ r, shelterName }: { r: SupplyRequest; shelterName?: string }) {
+export function RequestCard({ r, shelterName, actions }: { r: SupplyRequest; shelterName?: string; actions?: ReactNode }) {
   return (
     <li className="card">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -15,6 +16,7 @@ export function RequestCard({ r, shelterName }: { r: SupplyRequest; shelterName?
         <span>{catLabel(r.category)}</span>
         <SeverityBadge s={r.severity} />
         <StatusBadge status={r.status} />
+        {actions && <div className="ml-auto flex gap-2">{actions}</div>}
       </div>
       <div className="mt-3">
         <Progress value={r.quantityAllocated} max={r.quantityRequested} label="Allocated of requested" tone="blue" />

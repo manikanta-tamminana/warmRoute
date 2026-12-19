@@ -123,3 +123,11 @@ Request keyed by `requestId` (v1 made lookup by id impossible); sparse-inventory
 - Projection ALL copies PII (e.g. shelter `contact`) into indexes; handlers must strip it.
 - No operation updates shelter `occupants`, so the occupancy score can go stale.
 - `TASKVOL#` is sparse "while active": history of delivered tasks per volunteer is undefined.
+
+## 10. As implemented (2026-12-19; additions to the v4 design)
+- Extra GSI1 partitions: `DONORS` / `<name>#<id>`, `VOLUNTEERS` / `<name>#<id>`, `RUNS` / `<ranAt>#<runId>` (item `RUN#<id>/META`, allocation run record). These are single hot partitions, acceptable at MVP volume.
+- `ALLOCLOT#` index entries are not written (no access pattern).
+- `TASKVOL#` (GSI2) is kept after delivery for volunteer history; removed on release/unassign (DEC-028, DEC-035).
+- Request carries `severity` (LOW..CRITICAL) instead of `weatherSeverity` (DEC-024). Tasks carry `inTransitAt`.
+- Request statuses written: OPEN, PARTIALLY_ALLOCATED, ALLOCATED, FULFILLED, CANCELLED (cancel only when nothing is allocated).
+- Dashboard values are computed per call from GSI1 partitions (bounded at 500 items per query); no counter items.
