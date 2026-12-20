@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ShelterCreateSchema, ShelterUpdateSchema, type Shelter } from '@warmroute/shared';
 import { api, errorText, post } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { FormErrors } from '../components/FormErrors';
 import { RequestCard } from '../components/RequestCard';
 import { useToast } from '../components/Toast';
-import { Empty, ErrorState, Field, PageHeader, Progress, Skeleton } from '../components/ui';
+import { Icon } from '../components/icons';
+import { Busy, Empty, ErrorState, Field, Modal, PageHeader, percent, Progress, RefreshButton, Skeleton } from '../components/ui';
 import { loadRequests, useShelters } from '../hooks/useData';
 import { useAsync } from '../hooks/useAsync';
 import { validate } from '../validate';
@@ -20,31 +21,52 @@ export default function SheltersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Shelters" subtitle="Capacity, occupancy and supply needs.">
-        <button className="btn-secondary" onClick={sh.reload}>Refresh</button>
+        <RefreshButton onClick={sh.reload} loading={sh.loading} />
       </PageHeader>
       {sh.loading && !sh.data && <Skeleton />}
       {sh.error != null && <ErrorState error={sh.error} onRetry={sh.reload} />}
-      {sh.data && sh.data.length === 0 && <Empty>No shelters registered yet.</Empty>}
-      <ul className="grid gap-3 md:grid-cols-2">
-        {sh.data?.map((s) => (
-          <li key={s.shelterId} className="card">
-            <h2 className="font-semibold text-frost-900">{s.name}</h2>
-            <p className="text-sm text-slate-700">{s.address}</p>
-            {s.contact && <p className="text-sm">Contact: {s.contact}</p>}
-            <p className="mt-2 text-sm">{s.occupants} / {s.capacity} occupied</p>
-            <Progress value={s.occupants} max={s.capacity} label={`${s.name} occupancy`} tone={s.occupants / s.capacity >= 0.9 ? 'amber' : 'blue'} />
-            <div className="mt-3 flex gap-2">
-              <button className="btn-secondary" aria-expanded={selected === s.shelterId} onClick={() => setSelected(selected === s.shelterId ? null : s.shelterId)}>
-                {selected === s.shelterId ? 'Hide needs' : 'Supply needs'}
-              </button>
-              {coordinator && <button className="btn-secondary" onClick={() => setEditing(s)}>Edit</button>}
-            </div>
-          </li>
-        ))}
+      {sh.data && sh.data.length === 0 && <Empty icon="home">No shelters registered yet.</Empty>}
+      <ul className="stagger grid gap-4 lg:grid-cols-2">
+        {sh.data?.map((s) => {
+          const pct = percent(s.occupants, s.capacity);
+          const nearFull = s.occupants / s.capacity >= 0.9;
+          return (
+            <li key={s.shelterId} className={`card card-hover flex flex-col ${selected === s.shelterId ? 'border-frost-500 ring-2 ring-frost-500/30' : ''}`}>
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ice-100 text-frost-600">
+                  <Icon name="home" className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1 break-words">
+                  <h2 className="font-semibold text-frost-900">{s.name}</h2>
+                  <p className="text-sm text-slate-600">{s.address}</p>
+                  {s.contact && <p className="text-sm text-slate-600">Contact: {s.contact}</p>}
+                </div>
+                {nearFull && <span className="badge bg-amber-100 text-amber-700 ring-amber-500/40">{s.occupants >= s.capacity ? 'Full' : 'Near capacity'}</span>}
+              </div>
+              <div className="mt-4 flex items-baseline justify-between text-sm">
+                <p><span className="text-2xl font-bold tabular-nums text-frost-900">{s.occupants}</span> <span className="text-slate-600">/ {s.capacity} occupied</span></p>
+                <p className="font-semibold tabular-nums text-slate-700">{pct}%</p>
+              </div>
+              <div className="mt-1">
+                <Progress value={s.occupants} max={s.capacity} label={`${s.name} occupancy`} tone={nearFull ? 'amber' : 'blue'} />
+              </div>
+              <p className="mt-1 text-xs text-slate-600">{Math.max(0, s.capacity - s.occupants)} {s.capacity - s.occupants === 1 ? 'place' : 'places'} free</p>
+              <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                <button className="btn-secondary" aria-expanded={selected === s.shelterId} onClick={() => setSelected(selected === s.shelterId ? null : s.shelterId)}>
+                  <Icon name="clipboard" />
+                  {selected === s.shelterId ? 'Hide needs' : 'Supply needs'}
+                </button>
+                {coordinator && <button className="btn-secondary" onClick={() => setEditing(s)}>Edit</button>}
+              </div>
+            </li>
+          );
+        })}
       </ul>
-      {current && <Needs shelter={current} />}
+      {current && <Needs key={current.shelterId} shelter={current} />}
       {coordinator && editing && (
-        <EditForm key={editing.shelterId} shelter={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); sh.reload(); }} />
+        <Modal key={editing.shelterId} labelledBy="h-edit-sh" onClose={() => setEditing(null)}>
+          <EditForm shelter={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); sh.reload(); }} />
+        </Modal>
       )}
       {coordinator ? <CreateForm onDone={sh.reload} /> : <Empty>Sign in as coordinator to register or edit shelters.</Empty>}
     </div>
@@ -52,10 +74,16 @@ export default function SheltersPage() {
 }
 
 function Needs({ shelter }: { shelter: Shelter }) {
+  // The panel renders below the grid, so bring it into view when it opens.
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Block body on purpose: newer browsers return a Promise here, which React would try to call as a cleanup.
+    ref.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }, []);
   const r = useAsync(() => loadRequests({ shelterId: shelter.shelterId }), [shelter.shelterId]);
   return (
-    <section aria-labelledby="h-needs">
-      <h2 id="h-needs" className="mb-2 text-lg font-semibold">Supply needs: {shelter.name}</h2>
+    <section aria-labelledby="h-needs" className="scroll-mt-4 animate-rise" ref={ref}>
+      <h2 id="h-needs" className="section-title mb-3">Supply needs: {shelter.name}</h2>
       {r.loading && !r.data && <Skeleton rows={2} />}
       {r.error != null && <ErrorState error={r.error} onRetry={r.reload} />}
       {r.data?.length === 0 && <Empty>This shelter has no supply requests.</Empty>}
@@ -89,7 +117,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   }
   return (
     <form onSubmit={submit} className="card space-y-3" aria-labelledby="h-new-sh">
-      <h2 id="h-new-sh" className="text-lg font-semibold">Register shelter</h2>
+      <h2 id="h-new-sh" className="section-title"><Icon name="plus" className="h-5 w-5 text-frost-500" />Register shelter</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" id="sn"><input id="sn" className="input" value={f.name} onChange={set('name')} /></Field>
         <Field label="Address" id="sa"><input id="sa" className="input" value={f.address} onChange={set('address')} /></Field>
@@ -98,7 +126,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         <Field label="Contact" id="sk"><input id="sk" className="input" value={f.contact} onChange={set('contact')} /></Field>
       </div>
       <FormErrors errors={errors} />
-      <button className="btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Register shelter'}</button>
+      <button className="btn-primary" disabled={busy}>{busy && <Busy />}{busy ? 'Saving...' : 'Register shelter'}</button>
     </form>
   );
 }
@@ -127,15 +155,15 @@ function EditForm({ shelter, onClose, onSaved }: { shelter: Shelter; onClose: ()
     }
   }
   return (
-    <form onSubmit={submit} className="card space-y-3 border-frost-500" aria-labelledby="h-edit-sh">
-      <h2 id="h-edit-sh" className="text-lg font-semibold">Edit {shelter.name}</h2>
+    <form onSubmit={submit} className="space-y-3">
+      <h2 id="h-edit-sh" className="section-title">Edit {shelter.name}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Capacity" id="ec"><input id="ec" type="number" min={1} className="input" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></Field>
         <Field label="Current occupants" id="eo"><input id="eo" type="number" min={0} className="input" value={f.occupants} onChange={(e) => setF({ ...f, occupants: e.target.value })} /></Field>
       </div>
       <FormErrors errors={errors} />
       <div className="flex gap-2">
-        <button className="btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Save changes'}</button>
+        <button className="btn-primary" disabled={busy}>{busy && <Busy />}{busy ? 'Saving...' : 'Save changes'}</button>
         <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
       </div>
     </form>
