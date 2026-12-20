@@ -16,4 +16,4 @@ json.dump(env, open('local/env.json', 'w'), indent=2)   # git-ignored
 PY
 (cd "$ROOT" && bash scripts/dynamodb-local.sh up)
 (cd "$ROOT" && npm run bundle -w backend) && sam build -t template.yaml
-sam local start-api -t .aws-sam/build/template.yaml --env-vars local/env.json --port "${PORT:-3000}" --warm-containers EAGER
+sam local start-api -t .aws-sam/build/template.yaml --env-vars local/env.json --port "${API_PORT:-${PORT:-3000}}" --warm-containers EAGER
