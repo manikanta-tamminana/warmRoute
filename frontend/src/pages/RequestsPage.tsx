@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { FormErrors } from '../components/FormErrors';
 import { RequestCard } from '../components/RequestCard';
 import { useToast } from '../components/Toast';
-import { catLabel, Empty, ErrorState, Field, PageHeader, Skeleton } from '../components/ui';
+import { Icon } from '../components/icons';
+import { Busy, catLabel, Empty, ErrorState, Field, FilterChips, PageHeader, RefreshButton, SeverityBadge, Skeleton } from '../components/ui';
 import { loadRequests, useShelters } from '../hooks/useData';
 import { useAsync } from '../hooks/useAsync';
 import { validate } from '../validate';
@@ -21,21 +22,19 @@ export default function RequestsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Supply requests" subtitle="Sorted by live urgency score.">
-        <button className="btn-secondary" onClick={reqs.reload}>Refresh</button>
+        <RefreshButton onClick={reqs.reload} loading={reqs.loading} />
       </PageHeader>
       {coordinator ? <CreateForm shelters={shelters.data ?? []} onDone={reqs.reload} /> : <Empty>Sign in as coordinator to create requests.</Empty>}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-        {(['', ...REQUEST_STATUSES] as const).map((s) => (
-          <button key={s || 'all'} aria-pressed={status === s} onClick={() => setStatus(s)}
-            className={`rounded-full border px-3 py-1 text-sm font-medium ${status === s ? 'border-frost-700 bg-frost-700 text-white' : 'border-frost-500 bg-white text-frost-700 hover:bg-ice-100'}`}>
-            {s ? s.replace(/_/g, ' ') : 'All'}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <FilterChips label="Filter by status" options={['', ...REQUEST_STATUSES] as const} value={status} onChange={setStatus} format={(s) => (s ? s.replace(/_/g, ' ') : 'All')} />
+        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          Severity: {[...SEVERITIES].reverse().map((s) => <SeverityBadge key={s} s={s} />)}
+        </p>
       </div>
       {reqs.loading && !reqs.data && <Skeleton />}
       {reqs.error != null && <ErrorState error={reqs.error} onRetry={reqs.reload} />}
       {reqs.data?.length === 0 && <Empty>No requests found.</Empty>}
-      <ul className="space-y-3">
+      <ul key={status} className={`stagger space-y-3 transition-opacity ${reqs.loading ? 'opacity-60' : ''}`}>
         {sorted.map((r) => (
           <RequestCard key={r.requestId} r={r} shelterName={shelters.name(r.shelterId)}
             actions={coordinator && r.status === 'OPEN' && r.quantityAllocated === 0 ? <CancelButton requestId={r.requestId} onDone={reqs.reload} /> : undefined} />
@@ -95,7 +94,7 @@ function CreateForm({ shelters, onDone }: { shelters: { shelterId: string; name:
   }
   return (
     <form onSubmit={submit} className="card space-y-3" aria-labelledby="h-new-req">
-      <h2 id="h-new-req" className="text-lg font-semibold">New supply request</h2>
+      <h2 id="h-new-req" className="section-title"><Icon name="plus" className="h-5 w-5 text-frost-500" />New supply request</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Shelter" id="rs">
           <select id="rs" required className="input" value={f.shelterId} onChange={(e) => setF({ ...f, shelterId: e.target.value })}>
@@ -117,7 +116,7 @@ function CreateForm({ shelters, onDone }: { shelters: { shelterId: string; name:
       </div>
       <Field label="Note (optional)" id="rn"><input id="rn" className="input" maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
       <FormErrors errors={errors} />
-      <button className="btn-primary" disabled={busy || !f.shelterId}>{busy ? 'Saving...' : 'Create request'}</button>
+      <button className="btn-primary" disabled={busy || !f.shelterId}>{busy && <Busy />}{busy ? 'Saving...' : 'Create request'}</button>
     </form>
   );
 }

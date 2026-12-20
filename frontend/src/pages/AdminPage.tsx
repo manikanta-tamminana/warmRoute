@@ -3,7 +3,7 @@ import type { Volunteer } from '@warmroute/shared';
 import { api, errorText, getAll, post } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from '../components/Toast';
-import { Empty, ErrorState, fmtDate, PageHeader, SignInPrompt, Skeleton } from '../components/ui';
+import { Empty, ErrorState, fmtDate, PageHeader, RefreshButton, SignInPrompt, Skeleton } from '../components/ui';
 import { useAsync } from '../hooks/useAsync';
 import { TokenReveal } from './VolunteerPage';
 
@@ -54,23 +54,26 @@ function AdminView() {
   return (
     <div className="space-y-4">
       <PageHeader title="Volunteers admin" subtitle="Replace or revoke volunteer tokens.">
-        <button className="btn-secondary" onClick={vols.reload}>Refresh</button>
+        <RefreshButton onClick={vols.reload} loading={vols.loading} />
       </PageHeader>
       {issued && <TokenReveal volunteerId={issued.volunteerId} token={issued.token} onDismiss={() => setIssued(null)} />}
       {vols.loading && !vols.data && <Skeleton />}
       {vols.error != null && <ErrorState error={vols.error} onRetry={vols.reload} />}
       {vols.data?.length === 0 && <Empty>No volunteers registered yet.</Empty>}
-      <ul className="space-y-3">
+      <ul className="stagger space-y-3">
         {vols.data?.map((v) => (
-          <li key={v.volunteerId} className="card flex flex-wrap items-center gap-3 text-sm">
-            <div>
-              <p className="font-semibold">{v.name}</p>
-              <p className="text-slate-700">{v.contact ? `${v.contact} | ` : ''}<code>{v.volunteerId}</code> | registered {fmtDate(v.createdAt)}</p>
+          <li key={v.volunteerId} className="card card-hover flex flex-wrap items-center gap-3 text-sm">
+            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ice-100 text-base font-bold text-frost-700">
+              {v.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-semibold text-frost-900">{v.name}</p>
+              <p className="break-all text-slate-600">{v.contact ? `${v.contact} | ` : ''}<code>{v.volunteerId}</code> | registered {fmtDate(v.createdAt)}</p>
             </div>
-            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${v.hasActiveToken ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-800'}`}>
+            <span className={`badge ${v.hasActiveToken ? 'bg-emerald-100 text-emerald-900 ring-emerald-300' : 'bg-slate-200 text-slate-700 ring-slate-300'}`}>
               {v.hasActiveToken ? 'Token active' : 'No active token'}
             </span>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap gap-2">
               <button className="btn-secondary" disabled={busy === v.volunteerId} onClick={() => replace(v)}>Replace token</button>
               <button className="btn-danger" disabled={busy === v.volunteerId || !v.hasActiveToken} onClick={() => revoke(v)}>Revoke</button>
             </div>
