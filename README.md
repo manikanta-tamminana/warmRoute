@@ -34,3 +34,8 @@ SAM template defines HTTP API, five Lambda functions (least-privilege IAM per fu
 
 ## Known limitations
 Concurrency verified on DynamoDB Local (and SAM-local Lambda containers) only; browser tests ran in Chrome only; 6 dev-tooling `npm audit` advisories remain (test-report §4); one shared coordinator secret; bounded dashboard aggregates; unfiltered list endpoints return first page only; no cancellation endpoints; no Idempotency-Key.
+
+## Hackathon submission (Winter Hacks 2026)
+Submission materials live in [`submission/`](submission/): [project write-up](submission/PROJECT_WRITEUP.md), [final demo script](submission/FINAL_DEMO_SCRIPT.md), [technical audit](submission/FINAL_TECHNICAL_AUDIT.md), [requirements checklist](submission/OFFICIAL_REQUIREMENTS_CHECKLIST.md) and real [screenshots](submission/screenshots/). Demo video: _(YouTube link to be added)_.
+
+**Honest AWS statement:** AWS SAM CLI, `sam local` Lambda containers and DynamoDB Local were run locally; the SAM template is validated and built but **nothing is deployed to AWS**. Built with Claude Code as an AI coding assistant.
