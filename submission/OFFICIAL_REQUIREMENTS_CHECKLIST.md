@@ -5,7 +5,7 @@ Sources read on 2026-12-20: https://www.wemakedevs.org/aws/winter and https://ww
 ## A. Verified from the official pages
 | Item | What the page says | WarmRoute status |
 |---|---|---|
-| Deadline | Form closes **midnight IST, Sunday 20 Dec 2026**; "Deadlines are strict." Build clock started Thu 17 Dec 2026, 8 AM IST. | Today is the deadline day. |
+| Deadline | Form closes **midnight IST, Sunday 20 Dec 2026**; "Deadlines are strict." Build clock started Thu 17 Dec 2026, 8 AM IST. | **Deadline passed:** re-read 2026-12-21 (about 02:00 IST). The pages still say "The form closes at midnight IST" and the rules say that once the deadline passes "the form closes and no project can be entered after it". No grace period is mentioned. |
 | A submission is | A **public repository**, a **demo video up to 3 minutes**, and a **short writeup** covering the problem, the build, and where AWS fits. | Repo public (verified). Writeup prepared. **Video not yet recorded.** |
 | Demo video | Uploaded to **YouTube**, public or unlisted, must open in a signed-out browser. No live demo or call: judges see only what is submitted. | PREPARED (script); owner must record/upload/test signed-out. |
 | AWS | "Your project has to use AWS, and your demo video has to show it. Naming AWS in the writeup alone is not enough." Using an AWS open-source project or AWS services is mandatory to win a prize. The overview lists **SAM CLI** among open-source tools that run locally with no AWS account. DynamoDB Local is not named on the page (unverified whether it counts on its own). | SAM CLI + `sam local` Lambda containers are the on-screen AWS element in the demo script. No cloud deployment exists. |
@@ -32,7 +32,10 @@ Sources read on 2026-12-20: https://www.wemakedevs.org/aws/winter and https://ww
 | Risk | **Low from repository evidence.** Residual risk the owner must judge: whether any design work or code for WarmRoute existed anywhere *before* 8 AM IST on 17 Dec (the repo cannot show that). If so, flag it honestly; do not alter history. Also: the code was largely produced with an AI coding assistant (allowed, must be disclosed). |
 | Third-party code | npm dependencies (React, Vite, Tailwind, Zod, AWS SDK, etc.) are open-source libraries — allowed; credit them (writeup lists the stack). |
 
-## D. Critical repository issue found (needs owner approval)
+## D. Repository default branch (RESOLVED 2026-12-21)
+PR #1 and PR #2 were merged, so `main` (`f815a5d`) now contains the full project. The notes below are the original finding, kept for history.
+
+### Original finding
 - GitHub **default branch is `main`, which still points at `dbedc25` (only the README)**. All the work is on `feature/mvp-implementation` (`203e0e4`). A judge opening the repository URL sees an almost empty repo. Fix options (owner decision): (1) fast-forward `main` to `203e0e4` (`git push origin 203e0e4:main`; no history rewrite, `main` is an ancestor); or (2) change the default branch in GitHub settings to `feature/mvp-implementation`; or (3) submit the branch URL. Not done: merging and repo-setting changes need approval.
 - New submission files created after `203e0e4` are **committed locally only** and must be pushed for judges to see them.
 

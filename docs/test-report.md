@@ -6,7 +6,7 @@ Everything below was **executed in this session**; numbers are copied from comma
 | Layer | Command | Result |
 |---|---|---|
 | Unit + integration + concurrency + security (in-process handlers, DynamoDB Local) | `npx vitest run --root tests` | **16 files, 96 tests, all passed** (3 consecutive runs, no flakes) |
-| Browser end-to-end (real Chrome, real API, real DB) | `npm run test:e2e` (`scripts/e2e.sh`) | **5 files, 30 tests, all passed** (fresh reset each run; two runs, see §6) |
+| Browser end-to-end (real Chrome, real API, real DB) | `npm run test:e2e` (`scripts/e2e.sh`) | **6 files, 31 tests, all passed** (re-run 2026-12-21 after the UI overhaul; earlier baseline 5 files / 30 tests) (fresh reset each run; two runs, see §6) |
 | Typecheck | `tsc -p backend`, `tsc -p tests`, frontend `tsc` | clean |
 | Lint | `eslint .` | clean |
 | Frontend build | `vite build`, `vite preview` serves + proxies | OK |

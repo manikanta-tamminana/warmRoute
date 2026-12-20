@@ -4,10 +4,13 @@
 
 ## Setup (do before recording, ~3 min)
 ```bash
-cd warmRoute && git checkout feature/mvp-implementation
+cd warmRoute && git checkout main
 npm install && cp .env.example .env      # set COORDINATOR_KEY (never show .env on screen)
 npm run db:up && npm run reset           # DynamoDB Local + SEED DATA; note volunteer ids/tokens in .local/seed-volunteers.json (keep off screen)
 bash infra/scripts/sam-local.sh          # terminal A: sam build + sam local start-api (:3000) — leave visible
+# If port 8000 is taken by another project, use 8010 for BOTH steps (the DynamoDB script and sam-local.sh read DDB_PORT),
+# and set DYNAMODB_ENDPOINT=http://localhost:8010 for `npm run reset`:
+#   export DDB_PORT=8010 DYNAMODB_ENDPOINT=http://localhost:8010
 npm run dev:frontend                     # terminal B: UI on http://localhost:5173 (proxies /v1 to SAM local)
 ```
 Windows: (1) browser as **coordinator** (sign in with the key *before* recording, so the key is never typed on camera); (2) two more browser windows/profiles signed in as seed volunteers **Asha** and **Ben** (sign in before recording; the page only shows the public id). Terminal A (SAM) on one side so Lambda invocation logs scroll visibly. Do one dry rehearsal; `npm run reset` between takes.

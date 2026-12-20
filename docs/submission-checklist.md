@@ -13,7 +13,7 @@
 - **AI-use disclosure:** the code and docs were produced with Claude Code (AI assistant) under the owner's direction; disclose per event rules if required.
 
 ## Checklist
-- [x] Code runs locally; 96 unit/integration + 30 browser e2e tests pass (executed, docs/test-report.md); real-AWS untested
+- [x] Code runs locally; 96 unit/integration + 31 browser e2e tests pass (executed, docs/test-report.md); real-AWS untested
 - [x] README, setup guide, architecture, API contract, data model, decisions, testing strategy
 - [x] Demo script and shot list
 - [ ] Demo video recorded (< 3 min) — owner action
