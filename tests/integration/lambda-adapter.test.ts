@@ -6,7 +6,7 @@ let env: Env;
 beforeAll(async () => {
   env = await makeEnv();
   process.env.TABLE_NAME = env.config.tableName;
-  process.env.DYNAMODB_ENDPOINT = 'http://localhost:8000';
+  process.env.DYNAMODB_ENDPOINT = env.config.dynamoEndpoint; // same endpoint makeEnv resolved (DYNAMODB_ENDPOINT, default :8000)
   process.env.COORDINATOR_KEY = COORDINATOR_KEY;
   process.env.AWS_REGION = 'us-east-1';
   process.env.AWS_EC2_METADATA_DISABLED = 'true';
