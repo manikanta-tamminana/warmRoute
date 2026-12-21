@@ -108,7 +108,7 @@ describe('responsive layout (375x812 phone and 768x1024 tablet)', () => {
           // Collapsed navigation: hidden until the Menu button is used, then fully reachable.
           expect([path, await page.locator('nav a').first().isVisible()]).toEqual([path, false]);
           await page.click('button:has-text("Menu")');
-          expect([path, await page.locator('nav a').first().isVisible(), await page.locator('nav a').count()]).toEqual([path, true, 8]);
+          expect([path, await page.locator('nav a').first().isVisible(), await page.locator('nav a').count()]).toEqual([path, true, 10]); // 10 navigation links: grouped sidebar incl. Donations and Audit History
         } else expect([path, await page.locator('nav a').first().isVisible()]).toEqual([path, true]);
       }
       await ctx.close();

@@ -193,7 +193,7 @@ export function StockBar({ available, allocated, total }: { available: number; a
   return (
     <div aria-hidden className="flex h-2.5 origin-left animate-grow overflow-hidden rounded-full bg-ice-100 ring-1 ring-inset ring-ice-200">
       <span className="bg-emerald-600 transition-[width] duration-700" style={{ width: `${percent(available, total)}%` }} />
-      <span className="bg-frost-500 transition-[width] duration-700" style={{ width: `${percent(allocated, total)}%` }} />
+      <span className="bg-frost-900 transition-[width] duration-700" style={{ width: `${percent(allocated, total)}%` }} />
     </div>
   );
 }
@@ -203,7 +203,7 @@ export const SEVERITY_STYLE: Record<Severity, { badge: string; bars: number; str
   LOW: { badge: 'bg-slate-100 text-slate-700 ring-slate-300', bars: 1, stripe: 'border-l-slate-400', ring: 'text-slate-500' },
   MEDIUM: { badge: 'bg-sky-100 text-sky-900 ring-sky-300', bars: 2, stripe: 'border-l-sky-500', ring: 'text-sky-600' },
   HIGH: { badge: 'bg-orange-100 text-orange-900 ring-orange-300', bars: 3, stripe: 'border-l-orange-500', ring: 'text-orange-500' },
-  CRITICAL: { badge: 'bg-red-600 text-white ring-red-700', bars: 4, stripe: 'border-l-red-600', ring: 'text-red-600' },
+  CRITICAL: { badge: 'bg-red-700 text-white ring-red-800', bars: 4, stripe: 'border-l-red-600', ring: 'text-red-600' },
 };
 
 export function SeverityBadge({ s }: { s: Severity }) {

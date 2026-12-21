@@ -7,7 +7,7 @@ The official pages do not link the submission form ("Submit on your hackathon's 
 | Project name | WarmRoute — Winter Relief Coordination and Delivery Platform | README | no |
 | Short description / tagline | WarmRoute turns donated winter supplies into inventory, allocates scarce stock by an explainable urgency score, and lets volunteers claim deliveries with a database-level guarantee that exactly one volunteer wins each delivery. | PROJECT_WRITEUP | no |
 | Writeup (problem, build, where AWS fits) | Paste `submission/PROJECT_WRITEUP.md` | PROJECT_WRITEUP | review |
-| Repository URL | https://github.com/manikanta-tamminana/warmRoute (public). **Make sure the default branch shows the code (see checklist §D) or give the branch URL:** https://github.com/manikanta-tamminana/warmRoute/tree/feature/mvp-implementation | GitHub API | **yes (branch/main decision)** |
+| Repository URL | https://github.com/manikanta-tamminana/warmRoute (public). `main` now contains all the work (merged PRs #1 and #2), so the plain repository URL is correct. | GitHub | no |
 | Demo video (YouTube, ≤3 min, public/unlisted) | _(link after upload)_ | owner | **yes** |
 | AWS usage | AWS SAM CLI + `sam local` Lambda containers + DynamoDB Local executed; SAM template (HTTP API, 5 Lambda functions, DynamoDB, SSM, CloudWatch logs) validated and built; **not deployed** | writeup §AWS | review |
 | AI tools used | Claude Code (Anthropic) — add any others | writeup | **yes** |

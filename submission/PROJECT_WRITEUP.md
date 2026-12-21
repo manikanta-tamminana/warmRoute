@@ -60,7 +60,7 @@ These establish correctness of the conditions on DynamoDB Local and in Lambda co
 
 ## Testing and verification
 - **96** unit/integration/concurrency/security tests (DynamoDB Local), including fast-check property tests of the scoring formula against an independent reference, random allocation scenarios checking inventory invariants, a template-vs-router drift test and Lambda-adapter tests.
-- **30** real-Chrome end-to-end tests (all pages, full workflow, three-browser claim race, token lifecycle, validation, script-injection text, loading/empty/error states, accessibility heuristics, phone/tablet layouts).
+- **31** real-Chrome end-to-end tests (all pages, full workflow, three-browser claim race, token lifecycle, validation, script-injection text, loading/empty/error states, accessibility heuristics, phone/tablet layouts, and a regression test for the Shelters "Supply needs" panel).
 - **25-way claim race through SAM-local Lambda containers** (above).
 - Type checking, linting, frontend build, `cfn-lint`, `sam validate`, `sam build`: clean.
 - `npm audit --omit=dev`: 0 vulnerabilities (zod 4, react-router 7). Six advisories remain in development-only tooling (Vite/Vitest/esbuild).

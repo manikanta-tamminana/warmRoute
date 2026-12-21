@@ -1,7 +1,7 @@
 # WarmRoute — Winter Relief Coordination and Delivery Platform
 Winter Hacks 2026 project. Connects donors, shelters, coordinators and volunteers.
 
-**Status:** locally functional; 96 unit/integration/concurrency/security tests and 30 real-browser end-to-end tests pass against DynamoDB Local (see [docs/test-report.md](docs/test-report.md)); **not deployed to AWS**; real-AWS behaviour is untested. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
+**Status:** locally functional; 96 unit/integration/concurrency/security tests and 31 real-browser end-to-end tests pass against DynamoDB Local (see [docs/test-report.md](docs/test-report.md)); **not deployed to AWS**; real-AWS behaviour is untested. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for what is implemented, tested and deferred.
 
 ## Problem and solution
 Relief is fragmented: stock is double-promised and deliveries are duplicated or missed. WarmRoute records donations as inventory, lets coordinators register shelters and requests, allocates scarce stock by an explainable integer urgency score (partial fulfilment allowed, never oversold), generates delivery tasks, and lets volunteers claim them — exactly one volunteer wins a contested claim (DynamoDB conditional transaction).
