@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import type { AllocationRunRecord, AllocationRunResult, Page, RunRequestSummary } from '@warmroute/shared';
+import type { AllocationRunRecord, AllocationRunResult, InventorySummaryRow, Page, RunRequestSummary, SupplyRequest } from '@warmroute/shared';
 import { errorText, get, post } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ScoreBreakdown } from '../components/ScoreBreakdown';
 import { useToast } from '../components/Toast';
 import { Icon } from '../components/icons';
-import { AnimatedNumber, Busy, CategoryTile, catLabel, Empty, ErrorState, fmtDate, Modal, Notice, PageHeader, Progress, RefreshButton, ScoreRing, SignInPrompt, Skeleton } from '../components/ui';
-import { useShelters } from '../hooks/useData';
+import { AnimatedNumber, Busy, CategoryTile, catLabel, Empty, ErrorState, fmtDate, Modal, Notice, PageHeader, Progress, RefreshButton, ScoreRing, SeverityBadge, SignInPrompt, Skeleton, StockBar } from '../components/ui';
+import { loadRequests, useShelters } from '../hooks/useData';
 import { useAsync } from '../hooks/useAsync';
 
 const REASONS: Record<string, string> = {
@@ -22,6 +22,62 @@ const OUTCOME_STYLE: Record<RunRequestSummary['outcome'], { badge: string; strip
   SKIPPED: { badge: 'bg-amber-100 text-amber-700 ring-amber-500/40', stripe: 'border-l-amber-500', bar: 'amber' },
 };
 const INSUFFICIENT = { badge: 'bg-red-100 text-red-900 ring-red-300', stripe: 'border-l-red-600' };
+
+/** What a run would work with: pending requests by live urgency, and stock per category against pending demand. */
+function RunContext({ shelterName }: { shelterName: (id: string) => string }) {
+  const reqs = useAsync(() => loadRequests(), []);
+  const inv = useAsync(() => get<{ rows: InventorySummaryRow[]; truncated: boolean }>('/v1/inventory/summary'), []);
+  const pending = (reqs.data ?? []).filter((r): r is SupplyRequest => (r.status === 'OPEN' || r.status === 'PARTIALLY_ALLOCATED') && r.remaining > 0).sort((a, b) => (b.urgency?.score ?? -1) - (a.urgency?.score ?? -1));
+  const demand = new Map<string, number>();
+  for (const r of pending) demand.set(r.category, (demand.get(r.category) ?? 0) + r.remaining);
+  return (
+    <section aria-label="Before you run" className="grid gap-4 lg:grid-cols-2">
+      <div className="card">
+        <h2 className="section-title mb-3"><Icon name="clipboard" className="h-5 w-5 text-frost-500" />Pending requests</h2>
+        {reqs.loading && !reqs.data && <Skeleton rows={1} />}
+        {reqs.error != null && <ErrorState error={reqs.error} onRetry={reqs.reload} />}
+        {reqs.data && pending.length === 0 && <p className="text-sm text-slate-700">No pending requests. Nothing to allocate.</p>}
+        <ul className="stagger divide-y divide-ice-200">
+          {pending.slice(0, 6).map((r) => (
+            <li key={r.requestId} className="flex flex-wrap items-center gap-2.5 py-2.5 text-sm first:pt-0 last:pb-0">
+              {r.urgency ? <ScoreRing score={r.urgency.score} severity={r.severity} title="Urgency score" /> : <CategoryTile category={r.category} className="h-12 w-12" />}
+              <div className="min-w-0 flex-1">
+                <strong className="block break-words">{shelterName(r.shelterId)}</strong>
+                <span className="text-slate-600">{catLabel(r.category)}</span>
+              </div>
+              <SeverityBadge s={r.severity} />
+              <span className="tabular-nums text-slate-700">needs {r.remaining}</span>
+            </li>
+          ))}
+        </ul>
+        {pending.length > 6 && <p className="mt-2 text-xs text-slate-600">and {pending.length - 6} more, ordered by urgency.</p>}
+      </div>
+      <div className="card">
+        <h2 className="section-title mb-3"><Icon name="box" className="h-5 w-5 text-frost-500" />Available inventory</h2>
+        {inv.loading && !inv.data && <Skeleton rows={1} />}
+        {inv.error != null && <ErrorState error={inv.error} onRetry={inv.reload} />}
+        <ul className="space-y-3">
+          {inv.data?.rows.map((r) => {
+            const need = demand.get(r.category) ?? 0;
+            return (
+              <li key={r.category} className="flex items-center gap-3">
+                <CategoryTile category={r.category} className="h-9 w-9" />
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                    <span className="font-medium">{catLabel(r.category)}</span>
+                    <span className="text-xs tabular-nums text-slate-600">{r.quantityAvailable} available{need > 0 ? `, ${need} requested` : ''}</span>
+                  </div>
+                  <StockBar available={r.quantityAvailable} allocated={r.quantityAllocated} total={r.quantityTotal} />
+                  {need > r.quantityAvailable && <p className="mt-1 text-xs font-medium text-amber-700">Short by {need - r.quantityAvailable}: some requests can only be partly served.</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
 function Outcomes({ requests }: { requests: RunRequestSummary[] }) {
   const short = (q: RunRequestSummary) => q.reason === 'INSUFFICIENT_INVENTORY';
@@ -51,6 +107,7 @@ export default function AllocationPage() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [ran, setRan] = useState(0); // remounts the context panel so stock shown is the stock left after a real run
   const runs = useAsync(() => (coordinator ? get<Page<AllocationRunRecord>>('/v1/allocations/runs', { limit: 20 }) : Promise.resolve(undefined)), [coordinator]);
 
   async function run(dryRun: boolean) {
@@ -61,7 +118,10 @@ export default function AllocationPage() {
       const r = await post<AllocationRunResult>('/v1/allocations/run', { dryRun });
       setResult(r);
       toast('success', dryRun ? 'Preview complete (nothing was changed)' : `Allocation run complete: ${r.totals.unitsAllocated} units allocated`);
-      if (!dryRun) runs.reload();
+      if (!dryRun) {
+        runs.reload();
+        setRan((n) => n + 1);
+      }
     } catch (e) {
       setError(e);
       toast('error', errorText(e));
@@ -94,6 +154,7 @@ export default function AllocationPage() {
           {busy && <span role="status" className="flex items-center gap-2 text-sm"><Busy />Working...</span>}
         </div>
       </div>
+      <RunContext key={ran} shelterName={shelters.name} />
       {confirming && (
         <Modal role="alertdialog" label="Confirm allocation run" onClose={() => setConfirming(false)}>
           <div className="flex items-start gap-3">

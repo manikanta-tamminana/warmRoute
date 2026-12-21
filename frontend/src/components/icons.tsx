@@ -26,6 +26,11 @@ const PATHS = {
   clothing: 'M8 3 3 7l3 4 2-1v11h8V10l2 1 3-4-5-4c-1 3-7 3-8 0z',
   bed: 'M3 19V5M3 15h18v4M3 11h18v4M7 11V8h5v3',
   flame: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3 0-6 2-9z',
+  gift: 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H8a2.500 2.500 0 1 1 0-5c3 0 4 5 4 5zM12 7h4a2.500 2.500 0 1 0 0-5c-3 0-4 5-4 5z',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
+  chevron: 'M9 6l6 6-6 6',
+  history: 'M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 7v5l3 2',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-6 8-6s8 2 8 6',
   hygiene: 'M9 3h6M12 3v4M8 7h8l1 4v10H7V11zM10 15h4',
 } as const;
 

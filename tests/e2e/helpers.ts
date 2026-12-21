@@ -49,7 +49,7 @@ export async function saveVolunteer(page: Page, id: string, token: string): Prom
 }
 
 export const uniq = () => Math.random().toString(36).slice(2, 8);
-export const PAGES = ['/', '/inventory', '/shelters', '/requests', '/allocation', '/deliveries', '/volunteer', '/admin', '/signin'];
+export const PAGES = ['/', '/donations', '/inventory', '/shelters', '/requests', '/allocation', '/deliveries', '/volunteer', '/admin', '/audit', '/signin'];
 
 /** Ignorable console noise: React Router future-flag warnings are warnings, not errors; 401 resource logs are expected in auth tests. */
 export const realErrors = (s: Seen) => [...s.pageErrors, ...s.consoleErrors.filter((e) => !/status of 40[1349]/.test(e))];

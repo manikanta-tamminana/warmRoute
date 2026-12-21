@@ -1,19 +1,37 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ShelterCreateSchema, ShelterUpdateSchema, type Shelter } from '@warmroute/shared';
+import { SEVERITIES, ShelterCreateSchema, ShelterUpdateSchema, type Shelter, type SupplyRequest } from '@warmroute/shared';
 import { api, errorText, post } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { FormErrors } from '../components/FormErrors';
 import { RequestCard } from '../components/RequestCard';
 import { useToast } from '../components/Toast';
 import { Icon } from '../components/icons';
-import { Busy, Empty, ErrorState, Field, Modal, PageHeader, percent, Progress, RefreshButton, Skeleton } from '../components/ui';
+import { Busy, Empty, ErrorState, Field, Modal, PageHeader, percent, Progress, RefreshButton, SeverityBadge, Skeleton } from '../components/ui';
 import { loadRequests, useShelters } from '../hooks/useData';
 import { useAsync } from '../hooks/useAsync';
 import { validate } from '../validate';
 
+/** Open requests of one shelter: how many, and the most severe one. Counts come from the loaded request list. */
+function RequestSummary({ requests, loaded }: { requests: SupplyRequest[]; loaded: boolean }) {
+  if (!loaded) return null;
+  const open = requests.filter((r) => r.status === 'OPEN' || r.status === 'PARTIALLY_ALLOCATED');
+  if (open.length === 0) return <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-800"><Icon name="check" className="h-3.5 w-3.5" />No open supply requests</p>;
+  const worst = [...SEVERITIES].reverse().find((sv) => open.some((r) => r.severity === sv));
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-700">
+      <Icon name="clipboard" className="h-3.5 w-3.5 text-slate-500" />
+      {open.length} open supply {open.length === 1 ? 'request' : 'requests'}
+      {worst && <SeverityBadge s={worst} />}
+    </p>
+  );
+}
+
 export default function SheltersPage() {
   const { coordinator } = useAuth();
   const sh = useShelters();
+  const allReqs = useAsync(() => loadRequests(), []);
+  const byShelter = new Map<string, SupplyRequest[]>();
+  for (const r of allReqs.data ?? []) byShelter.set(r.shelterId, [...(byShelter.get(r.shelterId) ?? []), r]);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Shelter | null>(null);
   const current = sh.data?.find((s) => s.shelterId === selected);
@@ -21,7 +39,7 @@ export default function SheltersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Shelters" subtitle="Capacity, occupancy and supply needs.">
-        <RefreshButton onClick={sh.reload} loading={sh.loading} />
+        <RefreshButton onClick={() => { sh.reload(); allReqs.reload(); }} loading={sh.loading} />
       </PageHeader>
       {sh.loading && !sh.data && <Skeleton />}
       {sh.error != null && <ErrorState error={sh.error} onRetry={sh.reload} />}
@@ -51,6 +69,7 @@ export default function SheltersPage() {
                 <Progress value={s.occupants} max={s.capacity} label={`${s.name} occupancy`} tone={nearFull ? 'amber' : 'blue'} />
               </div>
               <p className="mt-1 text-xs text-slate-600">{Math.max(0, s.capacity - s.occupants)} {s.capacity - s.occupants === 1 ? 'place' : 'places'} free</p>
+              <RequestSummary requests={byShelter.get(s.shelterId) ?? []} loaded={!!allReqs.data} />
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <button className="btn-secondary" aria-expanded={selected === s.shelterId} onClick={() => setSelected(selected === s.shelterId ? null : s.shelterId)}>
                   <Icon name="clipboard" />
